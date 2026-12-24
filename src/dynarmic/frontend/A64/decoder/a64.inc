@@ -60,20 +60,14 @@ INST(WFE,                    "WFE",                                       "11010
 INST(WFI,                    "WFI",                                       "11010101000000110010000001111111")
 INST(SEV,                    "SEV",                                       "11010101000000110010000010011111")
 INST(SEVL,                   "SEVL",                                      "11010101000000110010000010111111")
-INST(PAC_AUT_SP,             "PACIASP, PACIBSP, AUTIASP, AUTIBSP",         "110101010000001100100011ab111111")
+INST(PAC_AUT_1716,           "PACIA1716, PACIB1716, AUTIA1716, AUTIB1716",  "110101010000001100100001ab011111")
+INST(PAC_AUT_LR,             "PAC/AUT instruction pointer in LR",         "110101010000001100100011abs11111")
 //INST(DGH,                    "DGH",                                       "11010101000000110010000011011111") // v8.6
 //INST(WFET,                   "WFET",                                      "110101010000001100010000000ddddd") // v8.7
 //INST(WFIT,                   "WFIT",                                      "110101010000001100010000001ddddd") // v8.7
 //INST(XPAC_1,                 "XPACD, XPACI, XPACLRI",                     "110110101100000101000D11111ddddd")
 //INST(XPAC_2,                 "XPACD, XPACI, XPACLRI",                     "11010101000000110010000011111111")
-//INST(PACIA_1,                "PACIA, PACIA1716, PACIASP, PACIAZ, PACIZA", "110110101100000100Z000nnnnnddddd")
-//INST(PACIA_2,                "PACIA, PACIA1716, PACIASP, PACIAZ, PACIZA", "1101010100000011001000-100-11111")
-//INST(PACIB_1,                "PACIB, PACIB1716, PACIBSP, PACIBZ, PACIZB", "110110101100000100Z001nnnnnddddd")
-//INST(PACIB_2,                "PACIB, PACIB1716, PACIBSP, PACIBZ, PACIZB", "1101010100000011001000-101-11111")
-//INST(AUTIA_1,                "AUTIA, AUTIA1716, AUTIASP, AUTIAZ, AUTIZA", "110110101100000100Z100nnnnnddddd")
-//INST(AUTIA_2,                "AUTIA, AUTIA1716, AUTIASP, AUTIAZ, AUTIZA", "1101010100000011001000-110-11111")
-//INST(AUTIB_1,                "AUTIB, AUTIB1716, AUTIBSP, AUTIBZ, AUTIZB", "110110101100000100Z101nnnnnddddd")
-//INST(AUTIB_2,                "AUTIB, AUTIB1716, AUTIBSP, AUTIBZ, AUTIZB", "1101010100000011001000-111-11111")
+INST(PAC_AUT_REG,            "PACIA, PACIB, AUTIA, AUTIB (register)",      "110110101100000100Za0bnnnnnddddd")
 //INST(BTI,                    "BTI",                                       "110101010000001100100100ii011111") // ARMv8.5
 //INST(ESB,                    "ESB",                                       "11010101000000110010001000011111")
 //INST(PSB,                    "PSB CSYNC",                                 "11010101000000110010001000111111")
@@ -123,8 +117,8 @@ INST(BR,                     "BR",                                        "11010
 //INST(DRPS,                   "DRPS",                                      "11010110101111110000001111100000")
 //INST(ERET,                   "ERET",                                      "11010110100111110000001111100000")
 INST(RET,                    "RET",                                       "1101011001011111000000nnnnn00000")
-//INST(BLRA,                   "BLRAA, BLRAAZ, BLRAB, BLRABZ",              "1101011Z0011111100001Mnnnnnmmmmm") // ARMv8.3
-//INST(BRA,                    "BRAA, BRAAZ, BRAB, BRABZ",                  "1101011Z0001111100001Mnnnnnmmmmm") // ARMv8.3
+INST(BLRA,                   "BLRAA, BLRAAZ, BLRAB, BLRABZ",                "1101011Z0011111100001Mnnnnnmmmmm") // ARMv8.3
+INST(BRA,                    "BRAA, BRAAZ, BRAB, BRABZ",                    "1101011Z0001111100001Mnnnnnmmmmm") // ARMv8.3
 //INST(ERETA,                  "ERETAA, ERETAB",                            "110101101001111100001M1111111111") // ARMv8.3
 INST(RETA,                   "RETAA, RETAB",                              "110101100101111100001M1111111111") // ARMv8.3
 

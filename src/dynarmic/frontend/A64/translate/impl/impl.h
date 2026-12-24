@@ -44,6 +44,7 @@ struct TranslatorVisitor final {
     IR::UAny X(size_t bitsize, Reg reg);
     void X(size_t bitsize, Reg reg, IR::U32U64 value);
     IR::U32U64 SP(size_t bitsize);
+    IR::U64 PointerAuthModifier(Reg reg, bool use_register);
     void SP(size_t bitsize, IR::U32U64 value);
 
     IR::U128 V(size_t bitsize, Vec vec);
@@ -132,15 +133,9 @@ struct TranslatorVisitor final {
     bool SEVL();
     bool XPAC_1(bool D, Reg Rd);
     bool XPAC_2();
-    bool PACIA_1(bool Z, Reg Rn, Reg Rd);
-    bool PACIA_2();
-    bool PACIB_1(bool Z, Reg Rn, Reg Rd);
-    bool PACIB_2();
-    bool PAC_AUT_SP(bool authenticate, bool key_b);
-    bool AUTIA_1(bool Z, Reg Rn, Reg Rd);
-    bool AUTIA_2();
-    bool AUTIB_1(bool Z, Reg Rn, Reg Rd);
-    bool AUTIB_2();
+    bool PAC_AUT_1716(bool authenticate, bool key_b);
+    bool PAC_AUT_LR(bool authenticate, bool key_b, bool use_sp);
+    bool PAC_AUT_REG(bool zero, bool authenticate, bool key_b, Reg Rn, Reg Rd);
     bool BTI(Imm<2> upper_op2);
     bool ESB();
     bool PSB();

@@ -66,10 +66,33 @@ bool TranslatorVisitor::BLR(Reg Rn) {
     return false;
 }
 
+bool TranslatorVisitor::BLRA(bool use_register, bool key_b, Reg Rn, Reg Rm) {
+    if (!options.enable_pointer_authentication || (!use_register && Rm != Reg::ZR)) {
+        return UnallocatedEncoding();
+    }
+    const auto operation = key_b ? PointerAuthOperation::AuthenticateInstructionB : PointerAuthOperation::AuthenticateInstructionA;
+    const auto target = ir.PointerAuth(X(64, Rn), PointerAuthModifier(Rm, use_register), operation);
+    X(64, Reg::LR, ir.Imm64(ir.PC() + 4));
+    ir.PushRSB(ir.current_location->AdvancePC(4));
+    ir.SetPC(target);
+    ir.SetTerm(IR::Term::FastDispatchHint{});
+    return false;
+}
+
 bool TranslatorVisitor::BR(Reg Rn) {
     const auto target = X(64, Rn);
 
     ir.SetPC(target);
+    ir.SetTerm(IR::Term::FastDispatchHint{});
+    return false;
+}
+
+bool TranslatorVisitor::BRA(bool use_register, bool key_b, Reg Rn, Reg Rm) {
+    if (!options.enable_pointer_authentication || (!use_register && Rm != Reg::ZR)) {
+        return UnallocatedEncoding();
+    }
+    const auto operation = key_b ? PointerAuthOperation::AuthenticateInstructionB : PointerAuthOperation::AuthenticateInstructionA;
+    ir.SetPC(ir.PointerAuth(X(64, Rn), PointerAuthModifier(Rm, use_register), operation));
     ir.SetTerm(IR::Term::FastDispatchHint{});
     return false;
 }

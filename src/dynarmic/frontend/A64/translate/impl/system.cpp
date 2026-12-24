@@ -36,13 +36,9 @@ enum class SystemRegisterEncoding : u32 {
 };
 
 bool TranslatorVisitor::HINT(Imm<4> CRm, Imm<3> op2) {
-    if (options.enable_pointer_authentication) {
-        const auto crm = CRm.ZeroExtend();
-        const auto operation = op2.ZeroExtend();
-        const bool unsupported_pac_hint = (crm == 1 || crm == 3) && (operation & 1) == 0;
-        if (unsupported_pac_hint || (crm == 0 && operation == 7)) {
-            return UnallocatedEncoding();
-        }
+    // XPACLRI requires a separate implementation for authenticated pointers.
+    if (options.enable_pointer_authentication && CRm.ZeroExtend() == 0 && op2.ZeroExtend() == 7) {
+        return UnallocatedEncoding();
     }
     return true;
 }
@@ -86,15 +82,37 @@ bool TranslatorVisitor::SEVL() {
     return RaiseException(Exception::SendEventLocal);
 }
 
-bool TranslatorVisitor::PAC_AUT_SP(bool authenticate, bool key_b) {
+static PointerAuthOperation InstructionPointerOperation(bool authenticate, bool key_b) {
+    if (authenticate) {
+        return key_b ? PointerAuthOperation::AuthenticateInstructionB : PointerAuthOperation::AuthenticateInstructionA;
+    }
+    return key_b ? PointerAuthOperation::SignInstructionB : PointerAuthOperation::SignInstructionA;
+}
+
+bool TranslatorVisitor::PAC_AUT_1716(bool authenticate, bool key_b) {
+    if (!options.enable_pointer_authentication) {
+        return true;
+    }
+    X(64, Reg::R17, ir.PointerAuth(X(64, Reg::R17), X(64, Reg::R16), InstructionPointerOperation(authenticate, key_b)));
+    return true;
+}
+
+bool TranslatorVisitor::PAC_AUT_LR(bool authenticate, bool key_b, bool use_sp) {
     if (!options.enable_pointer_authentication) {
         return true;
     }
 
-    const auto operation = authenticate
-                             ? (key_b ? PointerAuthOperation::AuthenticateInstructionB : PointerAuthOperation::AuthenticateInstructionA)
-                             : (key_b ? PointerAuthOperation::SignInstructionB : PointerAuthOperation::SignInstructionA);
-    X(64, Reg::R30, ir.PointerAuth(X(64, Reg::R30), SP(64), operation));
+    const auto modifier = PointerAuthModifier(Reg::SP, use_sp);
+    X(64, Reg::LR, ir.PointerAuth(X(64, Reg::LR), modifier, InstructionPointerOperation(authenticate, key_b)));
+    return true;
+}
+
+bool TranslatorVisitor::PAC_AUT_REG(bool zero, bool authenticate, bool key_b, Reg Rn, Reg Rd) {
+    if (!options.enable_pointer_authentication || (zero && Rn != Reg::ZR)) {
+        return UnallocatedEncoding();
+    }
+    const auto modifier = PointerAuthModifier(Rn, !zero);
+    X(64, Rd, ir.PointerAuth(X(64, Rd), modifier, InstructionPointerOperation(authenticate, key_b)));
     return true;
 }
 

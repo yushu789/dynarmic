@@ -119,6 +119,16 @@ IR::U32U64 TranslatorVisitor::SP(size_t bitsize) {
     }
 }
 
+IR::U64 TranslatorVisitor::PointerAuthModifier(Reg reg, bool use_register) {
+    if (!use_register) {
+        return ir.Imm64(0);
+    }
+    if (reg == Reg::SP) {
+        return SP(64);
+    }
+    return X(64, reg);
+}
+
 void TranslatorVisitor::SP(size_t bitsize, IR::U32U64 value) {
     switch (bitsize) {
     case 32:
