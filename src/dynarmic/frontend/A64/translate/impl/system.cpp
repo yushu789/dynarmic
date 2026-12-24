@@ -35,11 +35,7 @@ enum class SystemRegisterEncoding : u32 {
     TPIDRRO_EL0 = 0b11'1101'011'011'0000,
 };
 
-bool TranslatorVisitor::HINT(Imm<4> CRm, Imm<3> op2) {
-    // XPACLRI requires a separate implementation for authenticated pointers.
-    if (options.enable_pointer_authentication && CRm.ZeroExtend() == 0 && op2.ZeroExtend() == 7) {
-        return UnallocatedEncoding();
-    }
+bool TranslatorVisitor::HINT([[maybe_unused]] Imm<4> CRm, [[maybe_unused]] Imm<3> op2) {
     return true;
 }
 
@@ -121,6 +117,30 @@ bool TranslatorVisitor::PAC_AUT_REG(bool zero, bool authenticate, bool data_poin
     const auto modifier = PointerAuthModifier(Rn, !zero);
     const auto operation = data_pointer ? DataPointerOperation(authenticate, key_b) : InstructionPointerOperation(authenticate, key_b);
     X(64, Rd, ir.PointerAuth(X(64, Rd), modifier, operation));
+    return true;
+}
+
+bool TranslatorVisitor::XPAC_1(bool data_pointer, Reg Rd) {
+    if (!options.enable_pointer_authentication) {
+        return UnallocatedEncoding();
+    }
+    const auto operation = data_pointer ? PointerAuthOperation::StripData : PointerAuthOperation::StripInstruction;
+    X(64, Rd, ir.PointerAuth(X(64, Rd), ir.Imm64(0), operation));
+    return true;
+}
+
+bool TranslatorVisitor::XPAC_2() {
+    if (!options.enable_pointer_authentication) {
+        return true;
+    }
+    return XPAC_1(false, Reg::LR);
+}
+
+bool TranslatorVisitor::PACGA(Reg Rm, Reg Rn, Reg Rd) {
+    if (!options.enable_pointer_authentication) {
+        return UnallocatedEncoding();
+    }
+    X(64, Rd, ir.PointerAuth(X(64, Rn), PointerAuthModifier(Rm, true), PointerAuthOperation::GenerateCode));
     return true;
 }
 

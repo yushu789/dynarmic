@@ -65,8 +65,8 @@ INST(PAC_AUT_LR,             "PAC/AUT instruction pointer in LR",         "11010
 //INST(DGH,                    "DGH",                                       "11010101000000110010000011011111") // v8.6
 //INST(WFET,                   "WFET",                                      "110101010000001100010000000ddddd") // v8.7
 //INST(WFIT,                   "WFIT",                                      "110101010000001100010000001ddddd") // v8.7
-//INST(XPAC_1,                 "XPACD, XPACI, XPACLRI",                     "110110101100000101000D11111ddddd")
-//INST(XPAC_2,                 "XPACD, XPACI, XPACLRI",                     "11010101000000110010000011111111")
+INST(XPAC_1,                 "XPACI, XPACD",                               "110110101100000101000D11111ddddd")
+INST(XPAC_2,                 "XPACLRI",                                    "11010101000000110010000011111111")
 INST(PAC_AUT_REG,            "PAC/AUT (register)",                        "110110101100000100Zatbnnnnnddddd")
 //INST(BTI,                    "BTI",                                       "110101010000001100100100ii011111") // ARMv8.5
 //INST(ESB,                    "ESB",                                       "11010101000000110010001000011111")
@@ -275,7 +275,7 @@ INST(ASRV,                   "ASRV",                                      "z0011
 INST(RORV,                   "RORV",                                      "z0011010110mmmmm001011nnnnnddddd")
 INST(CRC32,                  "CRC32B, CRC32H, CRC32W, CRC32X",            "z0011010110mmmmm0100zznnnnnddddd")
 INST(CRC32C,                 "CRC32CB, CRC32CH, CRC32CW, CRC32CX",        "z0011010110mmmmm0101zznnnnnddddd")
-//INST(PACGA,                  "PACGA",                                     "10011010110mmmmm001100nnnnnddddd")
+INST(PACGA,                  "PACGA",                                      "10011010110mmmmm001100nnnnnddddd")
 //INST(SUBP,                   "SUBP",                                      "10011010110mmmmm000000nnnnnddddd") // ARMv8.5
 //INST(IRG,                    "IRG",                                       "10011010110mmmmm000100nnnnnddddd") // ARMv8.5
 //INST(GMI,                    "GMI",                                       "10011010110mmmmm000101nnnnnddddd") // ARMv8.5
