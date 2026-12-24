@@ -135,7 +135,7 @@ struct TranslatorVisitor final {
     bool XPAC_2();
     bool PAC_AUT_1716(bool authenticate, bool key_b);
     bool PAC_AUT_LR(bool authenticate, bool key_b, bool use_sp);
-    bool PAC_AUT_REG(bool zero, bool authenticate, bool key_b, Reg Rn, Reg Rd);
+    bool PAC_AUT_REG(bool zero, bool authenticate, bool data_pointer, bool key_b, Reg Rn, Reg Rd);
     bool BTI(Imm<2> upper_op2);
     bool ESB();
     bool PSB();

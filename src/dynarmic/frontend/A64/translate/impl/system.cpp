@@ -89,6 +89,13 @@ static PointerAuthOperation InstructionPointerOperation(bool authenticate, bool 
     return key_b ? PointerAuthOperation::SignInstructionB : PointerAuthOperation::SignInstructionA;
 }
 
+static PointerAuthOperation DataPointerOperation(bool authenticate, bool key_b) {
+    if (authenticate) {
+        return key_b ? PointerAuthOperation::AuthenticateDataB : PointerAuthOperation::AuthenticateDataA;
+    }
+    return key_b ? PointerAuthOperation::SignDataB : PointerAuthOperation::SignDataA;
+}
+
 bool TranslatorVisitor::PAC_AUT_1716(bool authenticate, bool key_b) {
     if (!options.enable_pointer_authentication) {
         return true;
@@ -107,12 +114,13 @@ bool TranslatorVisitor::PAC_AUT_LR(bool authenticate, bool key_b, bool use_sp) {
     return true;
 }
 
-bool TranslatorVisitor::PAC_AUT_REG(bool zero, bool authenticate, bool key_b, Reg Rn, Reg Rd) {
+bool TranslatorVisitor::PAC_AUT_REG(bool zero, bool authenticate, bool data_pointer, bool key_b, Reg Rn, Reg Rd) {
     if (!options.enable_pointer_authentication || (zero && Rn != Reg::ZR)) {
         return UnallocatedEncoding();
     }
     const auto modifier = PointerAuthModifier(Rn, !zero);
-    X(64, Rd, ir.PointerAuth(X(64, Rd), modifier, InstructionPointerOperation(authenticate, key_b)));
+    const auto operation = data_pointer ? DataPointerOperation(authenticate, key_b) : InstructionPointerOperation(authenticate, key_b);
+    X(64, Rd, ir.PointerAuth(X(64, Rd), modifier, operation));
     return true;
 }
 

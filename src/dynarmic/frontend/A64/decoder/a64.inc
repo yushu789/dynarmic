@@ -67,7 +67,7 @@ INST(PAC_AUT_LR,             "PAC/AUT instruction pointer in LR",         "11010
 //INST(WFIT,                   "WFIT",                                      "110101010000001100010000001ddddd") // v8.7
 //INST(XPAC_1,                 "XPACD, XPACI, XPACLRI",                     "110110101100000101000D11111ddddd")
 //INST(XPAC_2,                 "XPACD, XPACI, XPACLRI",                     "11010101000000110010000011111111")
-INST(PAC_AUT_REG,            "PACIA, PACIB, AUTIA, AUTIB (register)",      "110110101100000100Za0bnnnnnddddd")
+INST(PAC_AUT_REG,            "PAC/AUT (register)",                        "110110101100000100Zatbnnnnnddddd")
 //INST(BTI,                    "BTI",                                       "110101010000001100100100ii011111") // ARMv8.5
 //INST(ESB,                    "ESB",                                       "11010101000000110010001000011111")
 //INST(PSB,                    "PSB CSYNC",                                 "11010101000000110010001000111111")
@@ -264,7 +264,7 @@ INST(LDR_reg_fpsimd,         "LDR (register, SIMD&FP)",                   "zz111
 //INST(LDGV,                   "LDGV",                                      "1101100111100000000000nnnnnttttt") // ARMv8.5
 
 // Loads and stores - Load/Store register (pointer authentication)
-//INST(LDRA,                   "LDRAA, LDRAB",                              "11111000MS1iiiiiiiiiW1nnnnnttttt")
+INST(LDRA,                   "LDRAA, LDRAB",                               "11111000MS1iiiiiiiiiW1nnnnnttttt")
 
 // Data Processing - Register - 2 source
 INST(UDIV,                   "UDIV",                                      "z0011010110mmmmm000010nnnnnddddd")
@@ -288,10 +288,6 @@ INST(REV,                    "REV",                                       "z1011
 INST(CLZ_int,                "CLZ",                                       "z101101011000000000100nnnnnddddd")
 INST(CLS_int,                "CLS",                                       "z101101011000000000101nnnnnddddd")
 INST(REV32_int,              "REV32",                                     "1101101011000000000010nnnnnddddd")
-//INST(PACDA,                  "PACDA, PACDZA",                             "110110101100000100Z010nnnnnddddd")
-//INST(PACDB,                  "PACDB, PACDZB",                             "110110101100000100Z011nnnnnddddd")
-//INST(AUTDA,                  "AUTDA, AUTDZA",                             "110110101100000100Z110nnnnnddddd")
-//INST(AUTDB,                  "AUTDB, AUTDZB",                             "110110101100000100Z111nnnnnddddd")
 
 // Data Processing - Register - Logical (shifted register)
 INST(AND_shift,              "AND (shifted register)",                    "z0001010ss0mmmmmiiiiiinnnnnddddd")

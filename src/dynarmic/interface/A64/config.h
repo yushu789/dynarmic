@@ -57,6 +57,10 @@ enum class PointerAuthOperation : std::uint32_t {
     SignInstructionB,
     AuthenticateInstructionA,
     AuthenticateInstructionB,
+    SignDataA,
+    SignDataB,
+    AuthenticateDataA,
+    AuthenticateDataB,
 };
 
 inline constexpr std::uint64_t PointerAuthFailure = ~std::uint64_t{0};

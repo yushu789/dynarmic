@@ -102,6 +102,28 @@ bool TranslatorVisitor::STURx_LDURx(Imm<2> size, Imm<2> opc, Imm<9> imm9, Reg Rn
     return LoadStoreRegisterImmediate(*this, wback, postindex, scale, offset, size, opc, Rn, Rt);
 }
 
+bool TranslatorVisitor::LDRA(bool key_b, bool negative, Imm<9> imm9, bool writeback, Reg Rn, Reg Rt) {
+    if (!options.enable_pointer_authentication) {
+        return UnallocatedEncoding();
+    }
+    if (writeback && Rn == Rt && Rn != Reg::SP) {
+        return UnpredictableInstruction();
+    }
+    const auto operation = key_b ? PointerAuthOperation::AuthenticateDataB : PointerAuthOperation::AuthenticateDataA;
+    const auto base = ir.PointerAuth(PointerAuthModifier(Rn, true), ir.Imm64(0), operation);
+    const auto offset = concatenate(Imm<1>{negative ? 1u : 0u}, imm9, Imm<3>{0}).SignExtend<u64>();
+    const auto address = ir.Add(base, ir.Imm64(offset));
+    X(64, Rt, ir.ReadMemory64(address, IR::AccType::NORMAL));
+    if (writeback) {
+        if (Rn == Reg::SP) {
+            SP(64, address);
+        } else {
+            X(64, Rn, address);
+        }
+    }
+    return true;
+}
+
 bool TranslatorVisitor::PRFM_imm([[maybe_unused]] Imm<12> imm12, [[maybe_unused]] Reg Rn, [[maybe_unused]] Reg Rt) {
     // Currently a NOP (which is valid behavior, as indicated by
     // the ARMv8 architecture reference manual)
