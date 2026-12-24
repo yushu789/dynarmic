@@ -146,9 +146,10 @@ endif()
 # Ensure that robin-map `export`s
 set(TSL_ROBIN_MAP_ENABLE_INSTALL ON)
 
-# TODO: Only find if parent dependency didn't provide Boost. Azahar uses non-standard
-# boost library names.
-find_package(Boost 1.57 REQUIRED)
+# WSM: allow building with header-only Boost shim when Boost::headers is pre-defined by parent
+if (NOT TARGET Boost::headers)
+    find_package(Boost 1.57 REQUIRED)
+endif()
 
 if (NOT TARGET fmt::fmt)
     find_package(fmt 9 CONFIG)

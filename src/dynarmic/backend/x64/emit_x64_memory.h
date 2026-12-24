@@ -20,7 +20,7 @@ namespace {
 
 using namespace Xbyak::util;
 
-constexpr size_t page_bits = 12;
+constexpr size_t page_bits = 14; // WSM: 16 KiB Apple Silicon page size
 constexpr size_t page_size = 1 << page_bits;
 constexpr size_t page_mask = (1 << page_bits) - 1;
 

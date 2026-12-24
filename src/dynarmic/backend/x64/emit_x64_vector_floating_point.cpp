@@ -1410,6 +1410,12 @@ u16 FastHalfMulAdd(u16 addend, u16 op1, u16 op2, FP::FPCR fpcr, FP::FPSR& fpsr) 
 // half-way point (a double rounding could then go the wrong way): such lanes, and any vector with NaN / infinity
 // operands, results in the half's subnormal range or above its largest value, or another FPCR, take the exact scalar path. Flags come from
 // MXCSR (inexact, overflow)
+#if defined(_MSC_VER)
+bool VectorHalfMulAdd(std::array<u16, 8>&, const std::array<u16, 8>&, const std::array<u16, 8>&, const std::array<u16, 8>&, FP::FPCR, FP::FPSR&) {
+    return false;
+}
+const bool g_vector_half_fma = false;
+#else
 __attribute__((target("avx2,fma,f16c"))) bool VectorHalfMulAdd(std::array<u16, 8>& result, const std::array<u16, 8>& addend, const std::array<u16, 8>& op1, const std::array<u16, 8>& op2, FP::FPCR fpcr, FP::FPSR& fpsr) {
     if (fpcr.FZ16() || fpcr.RMode() != FP::RoundingMode::ToNearest_TieEven) {
         return false;
@@ -1465,6 +1471,7 @@ __attribute__((target("avx2,fma,f16c"))) bool VectorHalfMulAdd(std::array<u16, 8
     return true;
 }
 const bool g_vector_half_fma = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma") && __builtin_cpu_supports("f16c");
+#endif
 }  // namespace
 
 template<size_t fsize>

@@ -588,13 +588,22 @@ u64 AtomicRMWFallback(A64::UserCallbacks* cb, u64 vaddr, u64 operand, u64 imm) {
     return old;
 }
 
-u64 AtomicCASFallback(A64::UserCallbacks* cb, u64 vaddr, u64 expected, u64 desired, u64 log2) {
-    const u64 mask = log2 == 3 ? ~u64(0) : (u64(1) << (8 << log2)) - 1;
+template<size_t log2>
+u64 AtomicCASFallback(A64::UserCallbacks* cb, u64 vaddr, u64 expected, u64 desired) {
+    constexpr u64 mask = log2 == 3 ? ~u64(0) : (u64(1) << (8 << log2)) - 1;
     const u64 old = SizedRead(cb, vaddr, log2) & mask;
     if (old == (expected & mask)) {
         SizedWrite(cb, vaddr, log2, desired);
     }
     return old;
+}
+
+void AtomicCAS128Fallback(A64::UserCallbacks* cb, u64 vaddr, A64::Vector* exp_io, const A64::Vector* des) {
+    const A64::Vector old = cb->MemoryRead128(vaddr);
+    if (old[0] == (*exp_io)[0] && old[1] == (*exp_io)[1]) {
+        cb->MemoryWrite128(vaddr, *des);
+    }
+    *exp_io = old;
 }
 
 Xbyak::Address SizedPtr(BlockOfCode& code, size_t log2, const Xbyak::RegExp& e) {
@@ -721,8 +730,12 @@ void A64EmitX64::EmitA64AtomicCAS(A64EmitContext& ctx, IR::Inst* inst) {
     if (!conf.fastmem_pointer) {
         ctx.reg_alloc.HostCall(inst, {}, args[0], args[1], args[2]);
         code.mov(code.ABI_PARAM1, mcl::bit_cast<u64>(conf.callbacks));
-        code.mov(code.ABI_PARAM5, log2);
-        code.CallFunction(&AtomicCASFallback);
+        switch (log2) {
+        case 0: code.CallFunction(&AtomicCASFallback<0>); break;
+        case 1: code.CallFunction(&AtomicCASFallback<1>); break;
+        case 2: code.CallFunction(&AtomicCASFallback<2>); break;
+        default: code.CallFunction(&AtomicCASFallback<3>); break;
+        }
         return;
     }
 
@@ -737,8 +750,33 @@ void A64EmitX64::EmitA64AtomicCAS(A64EmitContext& ctx, IR::Inst* inst) {
 }
 
 void A64EmitX64::EmitA64AtomicCAS128(A64EmitContext& ctx, IR::Inst* inst) {
-    ASSERT_MSG(conf.fastmem_pointer, "CASP (128-bit) needs fastmem");
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    if (!conf.fastmem_pointer) {
+        ctx.reg_alloc.UseScratch(args[1], HostLoc::XMM0);
+        const Xbyak::Xmm desired = ctx.reg_alloc.UseXmm(args[2]);
+        const Xbyak::Reg64 vaddr = ctx.reg_alloc.UseScratchGpr(args[0]);
+        StripTag(code, vaddr);
+        // ABI_PushCallerSaveRegistersAndAdjustStackExcept assumes 8-byte aligned RSP (as at entry
+        // of a call target); inside a JIT block RSP is 16-byte aligned, so sub/add 8 around it!
+        code.sub(rsp, 8);
+        ABI_PushCallerSaveRegistersAndAdjustStackExcept(code, HostLoc::XMM0);
+        code.sub(rsp, 64);
+        code.movups(xword[rsp + 32], xmm0);
+        code.movups(xword[rsp + 48], desired);
+        if (vaddr.getIdx() != code.ABI_PARAM2.getIdx()) {
+            code.mov(code.ABI_PARAM2, vaddr);
+        }
+        code.mov(code.ABI_PARAM1, mcl::bit_cast<u64>(conf.callbacks));
+        code.lea(code.ABI_PARAM3, ptr[rsp + 32]);
+        code.lea(code.ABI_PARAM4, ptr[rsp + 48]);
+        code.CallFunction(&AtomicCAS128Fallback);
+        code.movups(xmm0, xword[rsp + 32]);
+        code.add(rsp, 64);
+        ABI_PopCallerSaveRegistersAndAdjustStackExcept(code, HostLoc::XMM0);
+        code.add(rsp, 8);
+        ctx.reg_alloc.DefineValue(inst, xmm0);
+        return;
+    }
     ctx.reg_alloc.ScratchGpr(HostLoc::RAX);
     ctx.reg_alloc.ScratchGpr(HostLoc::RBX);
     ctx.reg_alloc.ScratchGpr(HostLoc::RCX);

@@ -14,7 +14,17 @@
 #include <type_traits>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 #include "dynarmic/common/vma_name.h"
 #include <new>
 
@@ -407,15 +417,24 @@ protected:
             }
             ~ZeroBits() { Free(); }
             void Free() {
+#ifdef _WIN32
+                if (w) VirtualFree(w, 0, MEM_RELEASE);
+#else
                 if (w) munmap(w, n * sizeof(u64));
+#endif
                 w = nullptr;
                 n = 0;
             }
             void assign(size_t words, u64 /*zero*/) {
                 Free();
                 if (!words) return;
+#ifdef _WIN32
+                void* p = VirtualAlloc(nullptr, words * sizeof(u64), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+                if (!p) throw std::bad_alloc();
+#else
                 void* p = mmap(nullptr, words * sizeof(u64), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
                 if (p == MAP_FAILED) throw std::bad_alloc();
+#endif
                 w = static_cast<u64*>(p);
                 n = words;
             }

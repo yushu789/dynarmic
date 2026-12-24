@@ -5,21 +5,44 @@
 
 #include "dynarmic/common/vma_name.h"
 #include <cerrno>
+#include <ctime>
+#include <thread>
+#include <csignal>
+#ifdef _WIN32
+#include <process.h>
+#define getpid _getpid
+#ifdef _MSC_VER
+#include <atomic>
+#include <bit>
+#define __ATOMIC_RELAXED std::memory_order_relaxed
+#define __ATOMIC_RELEASE std::memory_order_release
+#define __ATOMIC_ACQUIRE std::memory_order_acquire
+template<typename T>
+inline T wsm_emit_atomic_load(const T* p, std::memory_order mo) {
+    return std::atomic_ref<T>(*const_cast<T*>(p)).load(mo);
+}
+template<typename T>
+inline void wsm_emit_atomic_store(T* p, T v, std::memory_order mo) {
+    std::atomic_ref<T>(*p).store(v, mo);
+}
+#define __atomic_load_n(p, mo) wsm_emit_atomic_load(p, mo)
+#define __atomic_store_n(p, v, mo) wsm_emit_atomic_store(p, v, mo)
+#define __builtin_ctzll(v) std::countr_zero(static_cast<unsigned long long>(v))
+#endif
+#else
 #include <dirent.h>
 #include <dlfcn.h>
 #include <sched.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
-#include <ctime>
 #include <sys/mman.h>
-#include <thread>
-#include <signal.h>
 #include <sys/file.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/personality.h>
 #include <malloc.h>
 #include <fcntl.h>
+#endif
 #include "dynarmic/backend/x64/a64_emit_x64.h"
 #include <immintrin.h>
 #include <algorithm>
@@ -93,6 +116,11 @@ size_t A64EmitX64::NextFastDispatchEntries() {
 
 A64EmitX64::FastDispatchStorage::FastDispatchStorage(BlockOfCode& code) : size(g_fd_entries) {
     const size_t bytes = size * sizeof(FastDispatchEntry);
+#ifdef _WIN32
+    (void)code;
+    void* p = VirtualAlloc(nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    ASSERT(p != nullptr);
+#else
     const u64 hint = (reinterpret_cast<u64>(code.getCode()) + code.GetTotalCodeSize() + 0x10000 + 0xFFFF) & ~u64(0xFFFF);
     void* p = mmap(reinterpret_cast<void*>(hint), bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     if (p == MAP_FAILED) {
@@ -100,11 +128,16 @@ A64EmitX64::FastDispatchStorage::FastDispatchStorage(BlockOfCode& code) : size(g
     }
     ASSERT(p != MAP_FAILED);
     NameVma(p, bytes, "a64:fastdispatch");
+#endif
     table = static_cast<FastDispatchEntry*>(p);
 }
 
 A64EmitX64::FastDispatchStorage::~FastDispatchStorage() {
+#ifdef _WIN32
+    VirtualFree(table, 0, MEM_RELEASE);
+#else
     munmap(table, size * sizeof(FastDispatchEntry));
+#endif
 }
 
 A64EmitX64::A64EmitX64(BlockOfCode& code, A64::UserConfig conf, A64::Jit* jit_interface)
@@ -1117,6 +1150,7 @@ std::vector<u8> A64EmitX64::ReadPersistentPool(const std::string& path) {
     return out;
 }
 
+#ifndef _WIN32
 namespace {
 // x86Sim Speed 9: the prelude (dispatcher, terminal handlers, ~7,700 fastmem fallback thunks: ~3.8 MB, ~1.8 MB of it
 // written) is byte-identical in every process with the same layout, yet each kept a private copy (~46 MB over one sim's
@@ -2044,6 +2078,15 @@ bool A64EmitX64::MapStaticIndex(const std::string& idx_path, u8* begin) {
     fastmem_patch_info.SetStatic(reinterpret_cast<u64>(begin), reinterpret_cast<const FastmemTable::StaticEntry*>(mb + o_fm), h.n_fm, std::move(cbs));
     return true;
 }
+#else
+size_t A64EmitX64::LoadPersistentCache(const std::string&, const u8[16], u64, u64, u64, bool) {
+    return 0;
+}
+void A64EmitX64::PublishStaticIndex(const std::string&, std::vector<FastmemTable::StaticEntry>, std::vector<u64>, bool) {}
+bool A64EmitX64::MapStaticIndex(const std::string&, u8*) {
+    return false;
+}
+#endif
 
 std::string A64EmitX64::MemoryReport() const {
     const auto mb = [](double b) { return b / 1048576.0; };
@@ -2128,9 +2171,15 @@ bool A64EmitX64::InvalidateCacheRanges(const boost::icl::interval_set<u64>& rang
 }
 
 namespace {
+#if defined(_MSC_VER)
+u64 FastDispatchCrc(u64 desc, u64 table) {
+    return _mm_crc32_u64(desc, table);
+}
+#else
 __attribute__((target("sse4.2"))) u64 FastDispatchCrc(u64 desc, u64 table) {
     return _mm_crc32_u64(desc, table);
 }
+#endif
 }  // namespace
 
 // Same slot as the emitted lookup: crc32(desc, table address) (SSE4.2) & mask, mask in bytes.
@@ -2156,13 +2205,21 @@ bool A64EmitX64::GetBlockFillsFastDispatch() {
 // and returned block B's code (X86SIM_A64_GETBLOCK_FD_VERIFY found swapped pairs; the guest jumped into the heap or
 // got NULL back: the Speed 7/8 GetBlock probe crashes).
 static inline __m128i FastDispatchLoad16(const void* p) {
+#if defined(_MSC_VER)
+    return _mm_load_si128(static_cast<const __m128i*>(p));
+#else
     __m128i v;
     asm volatile("movdqa %1, %0" : "=x"(v) : "m"(*static_cast<const __m128i*>(p)));
     return v;
+#endif
 }
 
 static inline void FastDispatchStore16(void* p, __m128i v) {
+#if defined(_MSC_VER)
+    _mm_store_si128(static_cast<__m128i*>(p), v);
+#else
     asm volatile("movdqa %1, %0" : "=m"(*static_cast<__m128i*>(p)) : "x"(v) : "memory");
+#endif
 }
 
 CodePtr A64EmitX64::FastDispatchProbe(u64 location_descriptor) const {
@@ -2182,9 +2239,13 @@ void A64EmitX64::ClearFastDispatchTable() {
     if (!conf.HasOptimization(OptimizationFlag::FastDispatch)) {
         return;
     }
+#ifdef _WIN32
+    std::memset(fast_dispatch_table.data(), 0, fast_dispatch_table_size * sizeof(FastDispatchEntry));
+#else
     // x86Sim: keys are stored inverted (empty = all-zero bytes), so a clear drops the pages instead of writing 4 MB
     // per process; a concurrent reader sees either the old entry or zeros (a miss).
     madvise(fast_dispatch_table.data(), fast_dispatch_table_size * sizeof(FastDispatchEntry), MADV_DONTNEED);
+#endif
 }
 
 void A64EmitX64::EmitPinnedStore() {
@@ -2762,6 +2823,7 @@ void A64EmitX64::EmitA64CallSupervisor(A64EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
     ASSERT(args[0].IsImmediate());
     const u32 imm = args[0].GetImmediateU32();
+#ifndef _MSC_VER
     // x86Sim Perf 8: a virtual call (see UserConfig::persist_svc_lo) keeps the block persistable
     if (const u64 pc = ctx.Location().PC(); conf.persist_svc_hi && pc >= conf.persist_svc_lo && pc < conf.persist_svc_hi) {
         struct MemberFunctionPointer {
@@ -2781,6 +2843,9 @@ void A64EmitX64::EmitA64CallSupervisor(A64EmitContext& ctx, IR::Inst* inst) {
             return;
         }
     }
+#else
+    (void)had_host_call;
+#endif
     EmitPinnedStore();
     Devirtualize<&A64::UserCallbacks::CallSVC>(conf.callbacks).EmitCall(code, [&](RegList param) {
         code.mov(param[0], imm);

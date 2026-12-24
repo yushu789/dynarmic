@@ -1,4 +1,59 @@
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <process.h>
+#include <ctime>
+#define getpid _getpid
+inline unsigned long gettid() { return GetCurrentThreadId(); }
+#ifndef CLOCK_MONOTONIC
+#define CLOCK_MONOTONIC 1
+#endif
+#ifndef CLOCK_THREAD_CPUTIME_ID
+#define CLOCK_THREAD_CPUTIME_ID 2
+#endif
+inline int clock_gettime(int, struct timespec* ts) {
+    return timespec_get(ts, TIME_UTC) ? 0 : -1;
+}
+#ifdef _MSC_VER
+#include <intrin.h>
+#include <atomic>
+#define sigjmp_buf jmp_buf
+#define sigsetjmp(env, savesigs) setjmp(env)
+#define siglongjmp(env, val) longjmp(env, val)
+#define __ATOMIC_RELAXED std::memory_order_relaxed
+#define __ATOMIC_RELEASE std::memory_order_release
+#define __ATOMIC_ACQUIRE std::memory_order_acquire
+template<typename T>
+inline T wsm_atomic_load(const T* p, std::memory_order mo) {
+    return std::atomic_ref<T>(*const_cast<T*>(p)).load(mo);
+}
+template<typename T>
+inline void wsm_atomic_store(T* p, T v, std::memory_order mo) {
+    std::atomic_ref<T>(*p).store(v, mo);
+}
+template<typename T, typename U>
+inline T wsm_atomic_fetch_add(T* p, U v, std::memory_order mo) {
+    return std::atomic_ref<T>(*p).fetch_add(static_cast<T>(v), mo);
+}
+template<typename T>
+inline bool wsm_atomic_cas(T* p, T* expected, T desired, bool, std::memory_order succ, std::memory_order fail) {
+    return std::atomic_ref<T>(*p).compare_exchange_strong(*expected, desired, succ, fail);
+}
+#define __atomic_load_n(p, mo) wsm_atomic_load(p, mo)
+#define __atomic_store_n(p, v, mo) wsm_atomic_store(p, v, mo)
+#define __atomic_fetch_add(p, v, mo) wsm_atomic_fetch_add(p, v, mo)
+#define __atomic_compare_exchange_n(p, e, d, w, s, f) wsm_atomic_cas(p, e, d, w, s, f)
+#define __builtin_return_address(n) _ReturnAddress()
+#endif
+#else
 #include <sys/mman.h>
+#include <unistd.h>
+#endif
 /* This file is part of the dynarmic project.
  * Copyright (c) 2016 MerryMage
  * SPDX-License-Identifier: 0BSD
@@ -14,8 +69,6 @@
 #include <ctime>
 #include <memory>
 #include <mutex>
-
-#include <unistd.h>
 
 #include <boost/icl/interval_set.hpp>
 #include <mcl/assert.hpp>
@@ -555,7 +608,11 @@ public:
     }
 
     // Perf 1: initial-exec (no __tls_get_addr per LookupBlockThunk; 8 bytes of glibc's static TLS surplus)
+#ifdef _MSC_VER
+    static thread_local Impl* t_running;
+#else
     static thread_local Impl* t_running __attribute__((tls_model("initial-exec")));
+#endif
 
     // x86Sim: tiered translation (shared translations only). This thread's count of how often each block it found
     // untranslated ran in the interpreter (a block warm on several threads is promoted a little later; no lock).
@@ -987,7 +1044,11 @@ private:
     std::mutex invalidation_mutex;
 };
 
+#ifdef _MSC_VER
+thread_local Jit::Impl* Jit::Impl::t_running = nullptr;
+#else
 thread_local Jit::Impl* Jit::Impl::t_running __attribute__((tls_model("initial-exec"))) = nullptr;
+#endif
 
 // Perf 1 (X86SIM_A64_PROFILE): which guest PCs reach the dispatcher's C++ lookup, approximately (racy counts in a
 // fixed open-addressed table; a full table stops recording new PCs)
@@ -1070,6 +1131,11 @@ std::uint64_t Jit::CodeCapacity(SharedCode& shared) {
 }
 
 void Jit::DiscardCode(SharedCode& shared, std::uint64_t from_off, std::uint64_t to_off) {
+#ifdef _WIN32
+    (void)shared;
+    (void)from_off;
+    (void)to_off;
+#else
     std::unique_lock lock{shared.mutex()};
     auto* b = static_cast<std::uint8_t*>(const_cast<void*>(shared.block_of_code.GetCodeBegin()));
     const std::uint64_t lo = (reinterpret_cast<std::uint64_t>(b + from_off) + 4095) & ~4095ull;
@@ -1077,6 +1143,7 @@ void Jit::DiscardCode(SharedCode& shared, std::uint64_t from_off, std::uint64_t 
     if (hi > lo) {
         madvise(reinterpret_cast<void*>(lo), hi - lo, MADV_DONTNEED);
     }
+#endif
 }
 
 std::size_t Jit::SaveChunk(SharedCode& shared, const std::string& path, const std::uint8_t cache_uuid[16], std::uint64_t build_id,

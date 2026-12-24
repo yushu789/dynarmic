@@ -196,4 +196,26 @@ bool TranslatorVisitor::FCVTMU_float(bool sf, Imm<2> type, Vec Vn, Reg Rd) {
     return FloaingPointConvertUnsignedInteger(*this, sf, type, Vn, Rd, FP::RoundingMode::TowardsMinusInfinity);
 }
 
+bool TranslatorVisitor::FJCVTZS(Vec Vn, Reg Rd) {
+    // ARMv8.3-A FJCVTZS Wd, Dn:
+    // Convert IEEE-754 double to 32-bit signed int modulo 2^32 (truncating towards zero)
+    // and set NZCV = (0, Z, 0, 0) where Z=1 iff Dn is an exact in-range int32 (and not -0.0).
+    // Fast exact IR implementation using 64-bit towards-zero conversion for normal finite values:
+    const IR::U64 f64 = V_scalar(64, Vn);
+    const IR::U64 s64 = ir.FPToFixedS64(f64, 0, FP::RoundingMode::TowardsZero);
+    const IR::U32 w32 = ir.LeastSignificantWord(s64);
+    X(32, Rd, w32);
+    // Round-trip w32 back to double and compare bitwise with f64 (handles -0.0, NaN, Inf, fractional, out-of-range).
+    const IR::U64 back = ir.FPSignedFixedToDouble(w32, 0, FP::RoundingMode::ToNearest_TieEven);
+    const IR::U64 diff = ir.Eor(back, f64);
+    const IR::U32 diff_lo = ir.LeastSignificantWord(diff);
+    const IR::U32 diff_hi = ir.MostSignificantWord(diff).result;
+    const IR::U32 any_diff = ir.Or(diff_lo, diff_hi);
+    // NZCV = (0, Z, 0, 0): Z=1 iff any_diff == 0 -> bit 30 = 0x40000000
+    const IR::NZCV nzcv = ir.NZCVFrom(any_diff);
+    ir.SetNZCV(nzcv);
+    ir.SetNZCVRaw(ir.And(ir.GetNZCVRaw(), ir.Imm32(0x4000'0000)));
+    return true;
+}
+
 }  // namespace Dynarmic::A64

@@ -4962,29 +4962,65 @@ static bool VectorSignedSaturatedShiftLeft(VectorArray<T>& dst, const VectorArra
 // positive ones saturate. Computed in 128 bits: shifts beyond esize + 1 give the same result as esize + 1.
 template<typename T>
 static bool VectorSaturatedRoundingShiftLeft(VectorArray<T>& dst, const VectorArray<T>& data, const VectorArray<T>& shift_values) {
-    using W = std::conditional_t<std::is_signed_v<T>, __int128, unsigned __int128>;
     constexpr s64 bit_size = static_cast<s64>(mcl::bitsizeof<T>);
 
     bool qc_flag = false;
     for (size_t i = 0; i < dst.size(); i++) {
         const s64 shift = static_cast<s64>(mcl::bit::sign_extend<8, u64>(static_cast<u64>(shift_values[i]) & 0xFF));
-        const W element = data[i];
-        W result;
+        const T elem = data[i];
         if (shift >= 0) {
-            result = element << std::min(shift, bit_size);
+            if (shift == 0 || elem == 0) {
+                dst[i] = elem;
+            } else if (shift >= bit_size) {
+                if constexpr (std::is_signed_v<T>) {
+                    dst[i] = elem < 0 ? std::numeric_limits<T>::min() : std::numeric_limits<T>::max();
+                } else {
+                    dst[i] = std::numeric_limits<T>::max();
+                }
+                qc_flag = true;
+            } else if constexpr (std::is_signed_v<T>) {
+                const s64 v = static_cast<s64>(elem);
+                const s64 lo = static_cast<s64>(std::numeric_limits<T>::min()) >> shift;
+                const s64 hi = static_cast<s64>(std::numeric_limits<T>::max()) >> shift;
+                if (v > hi) {
+                    dst[i] = std::numeric_limits<T>::max();
+                    qc_flag = true;
+                } else if (v < lo) {
+                    dst[i] = std::numeric_limits<T>::min();
+                    qc_flag = true;
+                } else {
+                    dst[i] = static_cast<T>(static_cast<u64>(v) << shift);
+                }
+            } else {
+                const u64 v = static_cast<u64>(elem);
+                const u64 hi = static_cast<u64>(std::numeric_limits<T>::max()) >> shift;
+                if (v > hi) {
+                    dst[i] = std::numeric_limits<T>::max();
+                    qc_flag = true;
+                } else {
+                    dst[i] = static_cast<T>(v << shift);
+                }
+            }
         } else {
-            const s64 right = std::min(-shift, bit_size + 1);
-            result = (element + (W{1} << (right - 1))) >> right;
-        }
-
-        if (result > static_cast<W>(std::numeric_limits<T>::max())) {
-            dst[i] = std::numeric_limits<T>::max();
-            qc_flag = true;
-        } else if (result < static_cast<W>(std::numeric_limits<T>::min())) {
-            dst[i] = std::numeric_limits<T>::min();
-            qc_flag = true;
-        } else {
-            dst[i] = static_cast<T>(result);
+            const s64 right = -shift;
+            if (right > bit_size) {
+                dst[i] = 0;
+            } else if (right == bit_size) {
+                if constexpr (std::is_signed_v<T>) {
+                    dst[i] = 0;
+                } else {
+                    const u64 msb = (static_cast<u64>(elem) >> (bit_size - 1)) & 1;
+                    dst[i] = static_cast<T>(msb);
+                }
+            } else if constexpr (std::is_signed_v<T>) {
+                const s64 v = static_cast<s64>(elem);
+                const s64 round_bit = (v >> (right - 1)) & 1;
+                dst[i] = static_cast<T>((v >> right) + round_bit);
+            } else {
+                const u64 v = static_cast<u64>(elem);
+                const u64 round_bit = (v >> (right - 1)) & 1;
+                dst[i] = static_cast<T>((v >> right) + round_bit);
+            }
         }
     }
 

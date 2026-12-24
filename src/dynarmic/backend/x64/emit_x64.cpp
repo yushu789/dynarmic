@@ -4,7 +4,17 @@
  */
 
 #include "dynarmic/common/vma_name.h"
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 #include "dynarmic/backend/x64/emit_x64.h"
 
 #include <algorithm>
@@ -54,9 +64,14 @@ EmitX64::EmitX64(BlockOfCode& code)
 EmitX64::~EmitX64() = default;
 
 EmitX64::LockFreeBlockMap::Table* EmitX64::LockFreeBlockMap::Alloc(size_t n) {
+#ifdef _WIN32
+    void* p = VirtualAlloc(nullptr, 16 + n * sizeof(Entry), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    ASSERT(p != nullptr);
+#else
     void* p = mmap(nullptr, 16 + n * sizeof(Entry), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     ASSERT(p != MAP_FAILED);
     NameVma(p, 16 + n * sizeof(Entry), "a64:lfmap");
+#endif
     Table* t = static_cast<Table*>(p);  // zero pages == empty entries
     t->mask = n - 1;
     return t;
@@ -68,7 +83,11 @@ EmitX64::LockFreeBlockMap::LockFreeBlockMap() {
 
 EmitX64::LockFreeBlockMap::~LockFreeBlockMap() {
     Table* t = table.load();
+#ifdef _WIN32
+    VirtualFree(t, 0, MEM_RELEASE);
+#else
     munmap(t, 16 + (t->mask + 1) * sizeof(Entry));
+#endif
 }
 
 void EmitX64::LockFreeBlockMap::Insert(Table* t, u64 k, CodePtr c) {
@@ -113,7 +132,11 @@ void EmitX64::LockFreeBlockMap::Set(u64 k, CodePtr c) {
         }
         table.store(nt, std::memory_order_release);
         // Readers still in t see zeros (miss) from here on; the mapping is never unmapped.
+#ifdef _WIN32
+        std::memset(t, 0, 16 + (t->mask + 1) * sizeof(Entry));
+#else
         madvise(t, 16 + (t->mask + 1) * sizeof(Entry), MADV_DONTNEED);
+#endif
         t = nt;
     }
     for (size_t i = Hash(k) & t->mask;; i = (i + 1) & t->mask) {
@@ -128,9 +151,14 @@ void EmitX64::LockFreeBlockMap::Set(u64 k, CodePtr c) {
 }
 
 EmitX64::StaticSlotMap::Table* EmitX64::StaticSlotMap::Alloc(size_t n) {
+#ifdef _WIN32
+    void* p = VirtualAlloc(nullptr, 16 + n * sizeof(u64), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    ASSERT(p != nullptr);
+#else
     void* p = mmap(nullptr, 16 + n * sizeof(u64), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     ASSERT(p != MAP_FAILED);
     NameVma(p, 16 + n * sizeof(u64), "a64:slmap");
+#endif
     Table* t = static_cast<Table*>(p);
     t->mask = n - 1;
     return t;
@@ -142,7 +170,11 @@ EmitX64::StaticSlotMap::StaticSlotMap() {
 
 EmitX64::StaticSlotMap::~StaticSlotMap() {
     Table* t = table.load();
+#ifdef _WIN32
+    VirtualFree(t, 0, MEM_RELEASE);
+#else
     munmap(t, 16 + (t->mask + 1) * sizeof(u64));
+#endif
 }
 
 void EmitX64::StaticSlotMap::Set(u64 k, u32 idx, const u64* descs, size_t stride) {
@@ -164,7 +196,11 @@ void EmitX64::StaticSlotMap::Set(u64 k, u32 idx, const u64* descs, size_t stride
             used++;
         }
         table.store(nt, std::memory_order_release);
+#ifdef _WIN32
+        std::memset(t, 0, 16 + (t->mask + 1) * sizeof(u64));
+#else
         madvise(t, 16 + (t->mask + 1) * sizeof(u64), MADV_DONTNEED);
+#endif
         t = nt;
     }
     const u64 v = Fp(k) | (idx + 1);
@@ -261,7 +297,11 @@ std::pair<const EmitX64::StaticImage::Link*, const EmitX64::StaticImage::Link*> 
 
 void EmitX64::StaticImage::Reset() {
     if (map) {
+#ifdef _WIN32
+        VirtualFree(map, 0, MEM_RELEASE);
+#else
         munmap(map, map_len);
+#endif
     }
     *this = StaticImage{};
 }

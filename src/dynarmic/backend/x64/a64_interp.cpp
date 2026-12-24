@@ -4,6 +4,11 @@
 #include "dynarmic/backend/x64/a64_interp.h"
 
 #include <atomic>
+#include <bit>
+#include <cstdlib>
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
 
 #include "dynarmic/backend/x64/a64_jitstate.h"
 #include "dynarmic/backend/x64/nzcv_util.h"
@@ -13,8 +18,19 @@ namespace Dynarmic::Backend::X64 {
 
 namespace {
 
-using u128 = unsigned __int128;
-using s128 = __int128;
+#ifdef _MSC_VER
+inline int Clz32(u32 v) { return std::countl_zero(v); }
+inline int Clz64(u64 v) { return std::countl_zero(v); }
+inline u16 Bswap16(u16 v) { return _byteswap_ushort(v); }
+inline u32 Bswap32(u32 v) { return _byteswap_ulong(v); }
+inline u64 Bswap64(u64 v) { return _byteswap_uint64(v); }
+#else
+inline int Clz32(u32 v) { return __builtin_clz(v); }
+inline int Clz64(u64 v) { return __builtin_clzll(v); }
+inline u16 Bswap16(u16 v) { return __builtin_bswap16(v); }
+inline u32 Bswap32(u32 v) { return __builtin_bswap32(v); }
+inline u64 Bswap64(u64 v) { return __builtin_bswap64(v); }
+#endif
 
 inline u32 Bits(u32 v, int hi, int lo) {
     return (v >> lo) & ((1u << (hi - lo + 1)) - 1);
@@ -77,11 +93,13 @@ struct Interp {
     // AddWithCarry: the result (truncated to the datasize) and NZCV
     static u64 Awc(bool sf, u64 x, u64 y, u32 cin, u32& nzcv) {
         if (sf) {
-            const u128 us = static_cast<u128>(x) + y + cin;
-            const s128 ss = static_cast<s128>(static_cast<s64>(x)) + static_cast<s64>(y) + cin;
-            const u64 r = static_cast<u64>(us);
-            nzcv = (static_cast<u32>(r >> 63) << 3) | (u32(r == 0) << 2) | (u32((us >> 64) != 0) << 1) |
-                   u32(static_cast<s128>(static_cast<s64>(r)) != ss);
+            const u64 s1 = x + y;
+            const bool c1 = s1 < x;
+            const u64 r = s1 + cin;
+            const bool c2 = r < s1;
+            const bool carry = c1 || c2;
+            const bool overflow = (((x ^ r) & (y ^ r)) >> 63) != 0;
+            nzcv = (static_cast<u32>(r >> 63) << 3) | (u32(r == 0) << 2) | (u32(carry) << 1) | u32(overflow);
             return r;
         }
         const u64 us = static_cast<u64>(static_cast<u32>(x)) + static_cast<u32>(y) + cin;
@@ -99,7 +117,7 @@ struct Interp {
     static bool BitMasks(bool sf, u32 n, u32 imms, u32 immr, bool immediate, u64& wmask, u64& tmask) {
         const u32 combined = (n << 6) | (~imms & 0x3f);
         if (combined == 0) return false;
-        const int len = 31 - __builtin_clz(combined);
+        const int len = 31 - Clz32(combined);
         if (len < 1) return false;
         const unsigned datasize = sf ? 64 : 32;
         if ((1u << len) > datasize) return false;
@@ -333,8 +351,10 @@ struct Interp {
             const u32 lsb = Bits(insn, 15, 10);
             if (!sf && lsb >= 32) return false;
             const unsigned size = sf ? 64 : 32;
-            const u128 concat = (static_cast<u128>(X(rn) & Mask(sf)) << size) | (X(rm) & Mask(sf));
-            SetR(sf, rd, static_cast<u64>(concat >> lsb));
+            const u64 hi = X(rn) & Mask(sf);
+            const u64 lo = X(rm) & Mask(sf);
+            const u64 res = (lsb == 0) ? lo : ((hi << (size - lsb)) | (lo >> lsb));
+            SetR(sf, rd, res);
             return true;
         }
 
@@ -451,23 +471,23 @@ struct Interp {
                 for (unsigned i = 0; i < size; i++) r |= ((a >> i) & 1) << (size - 1 - i);
                 break;
             case 1:
-                for (unsigned i = 0; i < size; i += 16) r |= static_cast<u64>(__builtin_bswap16(static_cast<u16>(a >> i))) << i;
+                for (unsigned i = 0; i < size; i += 16) r |= static_cast<u64>(Bswap16(static_cast<u16>(a >> i))) << i;
                 break;
             case 2:
                 if (sf) {
-                    r = static_cast<u64>(__builtin_bswap32(static_cast<u32>(a))) | (static_cast<u64>(__builtin_bswap32(static_cast<u32>(a >> 32))) << 32);
+                    r = static_cast<u64>(Bswap32(static_cast<u32>(a))) | (static_cast<u64>(Bswap32(static_cast<u32>(a >> 32))) << 32);
                 } else {
-                    r = __builtin_bswap32(static_cast<u32>(a));
+                    r = Bswap32(static_cast<u32>(a));
                 }
                 break;
             case 3:
                 if (!sf) return false;
-                r = __builtin_bswap64(a);
+                r = Bswap64(a);
                 break;
-            case 4: r = a == 0 ? size : (sf ? __builtin_clzll(a) : __builtin_clz(static_cast<u32>(a))); break;
+            case 4: r = a == 0 ? size : (sf ? Clz64(a) : Clz32(static_cast<u32>(a))); break;
             case 5: {
                 const u64 x = (a ^ (a >> 1)) & Ones(size - 1);  // bits that differ from the one above
-                r = x == 0 ? size - 1 : (sf ? __builtin_clzll(x) : __builtin_clz(static_cast<u32>(x))) - 1;
+                r = x == 0 ? size - 1 : (sf ? Clz64(x) : Clz32(static_cast<u32>(x))) - 1;
                 break;
             }
             default: return false;
@@ -492,14 +512,28 @@ struct Interp {
                 r = o0 ? X(ra) - p : X(ra) + p;
                 break;
             }
-            case 2:
+            case 2: {
                 if (!sf || o0) return false;
-                r = static_cast<u64>((static_cast<s128>(static_cast<s64>(X(rn))) * static_cast<s64>(X(rm))) >> 64);
+#ifdef _MSC_VER
+                s64 hi = 0;
+                (void)_mul128(static_cast<s64>(X(rn)), static_cast<s64>(X(rm)), &hi);
+                r = static_cast<u64>(hi);
+#else
+                r = static_cast<u64>((static_cast<__int128>(static_cast<s64>(X(rn))) * static_cast<s64>(X(rm))) >> 64);
+#endif
                 break;
-            case 6:
+            }
+            case 6: {
                 if (!sf || o0) return false;
-                r = static_cast<u64>((static_cast<u128>(X(rn)) * X(rm)) >> 64);
+#ifdef _MSC_VER
+                u64 hi = 0;
+                (void)_umul128(X(rn), X(rm), &hi);
+                r = hi;
+#else
+                r = static_cast<u64>((static_cast<unsigned __int128>(X(rn)) * X(rm)) >> 64);
+#endif
                 break;
+            }
             default: return false;
             }
             SetR(sf, rd, r);

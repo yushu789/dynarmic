@@ -5,20 +5,32 @@
 #include <cstddef>
 #include <cstdlib>
 #include <new>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
 #include <sys/mman.h>
 #include <sys/prctl.h>
+#endif
 namespace Dynarmic {
 inline void NameVma(void* p, std::size_t len, const char* name) {
+#ifdef _WIN32
+    (void)p;
+    (void)len;
+    (void)name;
+#else
     static const bool on = [] { const char* e = std::getenv("X86SIM_A64_VMANAME"); return !(e && std::atoi(e) == 0); }();
     if (on && p) {
         prctl(0x53564d41 /* PR_SET_VMA */, 0 /* PR_SET_VMA_ANON_NAME */, reinterpret_cast<unsigned long>(p), len, name);
     }
+#endif
 }
 
-// RAM 2 (JIT): allocator for the emitter's per-block metadata containers (block descriptors, link tables, fastmem
-// sites, relocations). Arrays of 64 KB and up get their own anonymous mapping named "a64:meta:<what>" so smaps
-// attributes them (they were anonymous glibc chunks mixed with the guest heap), and a freed array (a table that
-// doubled) goes back to the kernel at once instead of staying in glibc's free lists. Smaller ones use malloc.
 template<typename T, const char* Name>
 struct MetaAlloc {
     using value_type = T;
@@ -37,16 +49,26 @@ struct MetaAlloc {
             if (!p) throw std::bad_alloc();
             return static_cast<T*>(p);
         }
+#ifdef _WIN32
+        void* p = VirtualAlloc(nullptr, Len(n), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!p) throw std::bad_alloc();
+        return static_cast<T*>(p);
+#else
         void* p = mmap(nullptr, Len(n), PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
         if (p == MAP_FAILED) throw std::bad_alloc();
         NameVma(p, Len(n), Name);
         return static_cast<T*>(p);
+#endif
     }
     void deallocate(T* p, std::size_t n) noexcept {
         if (n * sizeof(T) < kMin) {
             std::free(p);
         } else {
+#ifdef _WIN32
+            VirtualFree(p, 0, MEM_RELEASE);
+#else
             munmap(p, Len(n));
+#endif
         }
     }
     template<typename U>
