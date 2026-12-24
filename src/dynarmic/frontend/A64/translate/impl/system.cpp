@@ -35,7 +35,15 @@ enum class SystemRegisterEncoding : u32 {
     TPIDRRO_EL0 = 0b11'1101'011'011'0000,
 };
 
-bool TranslatorVisitor::HINT([[maybe_unused]] Imm<4> CRm, [[maybe_unused]] Imm<3> op2) {
+bool TranslatorVisitor::HINT(Imm<4> CRm, Imm<3> op2) {
+    if (options.enable_pointer_authentication) {
+        const auto crm = CRm.ZeroExtend();
+        const auto operation = op2.ZeroExtend();
+        const bool unsupported_pac_hint = (crm == 1 || crm == 3) && (operation & 1) == 0;
+        if (unsupported_pac_hint || (crm == 0 && operation == 7)) {
+            return UnallocatedEncoding();
+        }
+    }
     return true;
 }
 
@@ -76,6 +84,18 @@ bool TranslatorVisitor::SEVL() {
         return true;
     }
     return RaiseException(Exception::SendEventLocal);
+}
+
+bool TranslatorVisitor::PAC_AUT_SP(bool authenticate, bool key_b) {
+    if (!options.enable_pointer_authentication) {
+        return true;
+    }
+
+    const auto operation = authenticate
+                             ? (key_b ? PointerAuthOperation::AuthenticateInstructionB : PointerAuthOperation::AuthenticateInstructionA)
+                             : (key_b ? PointerAuthOperation::SignInstructionB : PointerAuthOperation::SignInstructionA);
+    X(64, Reg::R30, ir.PointerAuth(X(64, Reg::R30), SP(64), operation));
+    return true;
 }
 
 bool TranslatorVisitor::CLREX(Imm<4> /*CRm*/) {

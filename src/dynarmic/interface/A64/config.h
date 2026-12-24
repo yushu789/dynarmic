@@ -49,7 +49,17 @@ enum class Exception {
     /// Attempted to execute a code block at an address for which MemoryReadCode returned std::nullopt.
     /// (Intended to be used to emulate memory protection faults.)
     NoExecuteFault,
+    PointerAuthenticationFailure,
 };
+
+enum class PointerAuthOperation : std::uint32_t {
+    SignInstructionA,
+    SignInstructionB,
+    AuthenticateInstructionA,
+    AuthenticateInstructionB,
+};
+
+inline constexpr std::uint64_t PointerAuthFailure = ~std::uint64_t{0};
 
 enum class DataCacheOperation {
     /// DC CISW
@@ -136,6 +146,11 @@ struct UserCallbacks {
     virtual std::uint64_t GetTicksRemaining() = 0;
     // Get value in the emulated counter-timer physical count register.
     virtual std::uint64_t GetCNTPCT() = 0;
+
+    /// Return PointerAuthFailure when signing or authentication fails.
+    virtual std::uint64_t PointerAuth(std::uint64_t, std::uint64_t, PointerAuthOperation) {
+        return PointerAuthFailure;
+    }
 };
 
 struct UserConfig {
@@ -340,6 +355,8 @@ struct UserConfig {
     /// Optional atomic hit/miss counters (64-bit) updated with lock inc from the probe.
     std::uint64_t* inline_objc_hit_counter = nullptr;
     std::uint64_t* inline_objc_miss_counter = nullptr;
+
+    bool enable_pointer_authentication = false;
 
     /// Internal use only
     bool very_verbose_debugging_output = false;

@@ -136,6 +136,7 @@ struct TranslatorVisitor final {
     bool PACIA_2();
     bool PACIB_1(bool Z, Reg Rn, Reg Rd);
     bool PACIB_2();
+    bool PAC_AUT_SP(bool authenticate, bool key_b);
     bool AUTIA_1(bool Z, Reg Rn, Reg Rd);
     bool AUTIA_2();
     bool AUTIB_1(bool Z, Reg Rn, Reg Rd);

@@ -82,6 +82,16 @@ bool TranslatorVisitor::RET(Reg Rn) {
     return false;
 }
 
+bool TranslatorVisitor::RETA(bool key_b) {
+    if (!options.enable_pointer_authentication) {
+        return UnallocatedEncoding();
+    }
+    const auto operation = key_b ? PointerAuthOperation::AuthenticateInstructionB : PointerAuthOperation::AuthenticateInstructionA;
+    ir.SetPC(ir.PointerAuth(X(64, Reg::R30), SP(64), operation));
+    ir.SetTerm(IR::Term::PopRSBHint{});
+    return false;
+}
+
 bool TranslatorVisitor::CBZ(bool sf, Imm<19> imm19, Reg Rt) {
     const size_t datasize = sf ? 64 : 32;
     const s64 offset = concatenate(imm19, Imm<2>{0}).SignExtend<s64>();

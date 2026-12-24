@@ -45,6 +45,7 @@ public:
     void SetNZCV(const IR::NZCV& nzcv);
 
     void CallSupervisor(u32 imm);
+    IR::U64 PointerAuth(const IR::U64& pointer, const IR::U64& modifier, PointerAuthOperation operation);
     void ExceptionRaised(Exception exception);
     void DataCacheOperationRaised(DataCacheOperation op, const IR::U64& value);
     void InstructionCacheOperationRaised(InstructionCacheOperation op, const IR::U64& value);

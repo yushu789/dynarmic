@@ -861,6 +861,7 @@ private:
                 }
             }
             A64::TranslationOptions topts;
+            topts.enable_pointer_authentication = conf.enable_pointer_authentication;
             topts.define_unpredictable_behaviour = conf.define_unpredictable_behaviour;
             topts.wall_clock_cntpct = conf.wall_clock_cntpct;
             topts.memory_read_code = get_code;

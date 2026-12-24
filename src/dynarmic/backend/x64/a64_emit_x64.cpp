@@ -2857,6 +2857,28 @@ void A64EmitX64::EmitA64CallSupervisor(A64EmitContext& ctx, IR::Inst* inst) {
     // (it skipped their code); that broke boot. Optional skip-ret lives in GuestThread::CallSVC.
 }
 
+void A64EmitX64::EmitA64PointerAuth(A64EmitContext& ctx, IR::Inst* inst) {
+    ctx.has_host_call = true;
+    auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    ctx.reg_alloc.HostCall(inst, {}, args[0], args[1], args[2]);
+    const u64 pc = args[3].GetImmediateU64();
+    EmitPinnedStore();
+    Devirtualize<&A64::UserCallbacks::PointerAuth>(conf.callbacks).EmitCall(code);
+    EmitPinnedLoad();
+
+    Xbyak::Label success;
+    code.cmp(rax, -1);
+    code.jne(success, code.T_NEAR);
+    code.mov(rax, pc);
+    code.mov(qword[r15 + JSO(pc)], rax);
+    Devirtualize<&A64::UserCallbacks::ExceptionRaised>(conf.callbacks).EmitCall(code, [&](RegList param) {
+        code.mov(param[0], pc);
+        code.mov(param[1], static_cast<u32>(A64::Exception::PointerAuthenticationFailure));
+    });
+    code.ForceReturnFromRunCode();
+    code.L(success);
+}
+
 void A64EmitX64::EmitA64ExceptionRaised(A64EmitContext& ctx, IR::Inst* inst) {
     ctx.has_host_call = true;
     ctx.reg_alloc.HostCall(nullptr);

@@ -54,6 +54,10 @@ void IREmitter::CallSupervisor(u32 imm) {
     Inst(Opcode::A64CallSupervisor, Imm32(imm));
 }
 
+IR::U64 IREmitter::PointerAuth(const IR::U64& pointer, const IR::U64& modifier, PointerAuthOperation operation) {
+    return Inst<IR::U64>(Opcode::A64PointerAuth, pointer, modifier, Imm32(static_cast<u32>(operation)), Imm64(PC()));
+}
+
 void IREmitter::ExceptionRaised(Exception exception) {
     Inst(Opcode::A64ExceptionRaised, Imm64(PC()), Imm64(static_cast<u64>(exception)));
 }

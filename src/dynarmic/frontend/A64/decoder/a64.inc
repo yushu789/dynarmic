@@ -60,6 +60,7 @@ INST(WFE,                    "WFE",                                       "11010
 INST(WFI,                    "WFI",                                       "11010101000000110010000001111111")
 INST(SEV,                    "SEV",                                       "11010101000000110010000010011111")
 INST(SEVL,                   "SEVL",                                      "11010101000000110010000010111111")
+INST(PAC_AUT_SP,             "PACIASP, PACIBSP, AUTIASP, AUTIBSP",         "110101010000001100100011ab111111")
 //INST(DGH,                    "DGH",                                       "11010101000000110010000011011111") // v8.6
 //INST(WFET,                   "WFET",                                      "110101010000001100010000000ddddd") // v8.7
 //INST(WFIT,                   "WFIT",                                      "110101010000001100010000001ddddd") // v8.7
@@ -125,7 +126,7 @@ INST(RET,                    "RET",                                       "11010
 //INST(BLRA,                   "BLRAA, BLRAAZ, BLRAB, BLRABZ",              "1101011Z0011111100001Mnnnnnmmmmm") // ARMv8.3
 //INST(BRA,                    "BRAA, BRAAZ, BRAB, BRABZ",                  "1101011Z0001111100001Mnnnnnmmmmm") // ARMv8.3
 //INST(ERETA,                  "ERETAA, ERETAB",                            "110101101001111100001M1111111111") // ARMv8.3
-//INST(RETA,                   "RETAA, RETAB",                              "110101100101111100001M1111111111") // ARMv8.3
+INST(RETA,                   "RETAA, RETAB",                              "110101100101111100001M1111111111") // ARMv8.3
 
 // Unconditional branch (immediate)
 INST(B_uncond,               "B",                                         "000101iiiiiiiiiiiiiiiiiiiiiiiiii")

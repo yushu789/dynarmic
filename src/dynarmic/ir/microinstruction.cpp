@@ -526,6 +526,7 @@ bool Inst::CausesCPUException() const {
         || op == Opcode::A32CallSupervisor
         || op == Opcode::A32ExceptionRaised
         || op == Opcode::A64CallSupervisor
+        || op == Opcode::A64PointerAuth
         || op == Opcode::A64ExceptionRaised;
 }
 
