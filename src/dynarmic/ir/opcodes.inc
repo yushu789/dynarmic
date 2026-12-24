@@ -673,6 +673,7 @@ OPCODE(FPVectorFromSignedFixed32,                           U128,           U128
 OPCODE(FPVectorFromSignedFixed64,                           U128,           U128,           U8,             U8,             U1              )
 OPCODE(FPVectorFromUnsignedFixed32,                         U128,           U128,           U8,             U8,             U1              )
 OPCODE(FPVectorFromUnsignedFixed64,                         U128,           U128,           U8,             U8,             U1              )
+OPCODE(FPVectorGreater16,                                   U128,           U128,           U128,           U1                              )
 OPCODE(FPVectorGreater32,                                   U128,           U128,           U128,           U1                              )
 OPCODE(FPVectorGreater64,                                   U128,           U128,           U128,           U1                              )
 OPCODE(FPVectorGreaterEqual32,                              U128,           U128,           U128,           U1                              )

@@ -751,6 +751,18 @@ bool TranslatorVisitor::FCMGE_reg_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return FPCompareRegister(*this, Q, sz, Vm, Vn, Vd, ComparisonType::GE);
 }
 
+bool TranslatorVisitor::FCMGT_reg_3([[maybe_unused]] bool Q, [[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    const size_t datasize = Q ? 128 : 64;
+    const IR::U128 lhs = V(datasize, Vn);
+    const IR::U128 rhs = V(datasize, Vm);
+    V(datasize, Vd, ir.FPVectorGreater(16, lhs, rhs));
+    return true;
+#else
+    return UnallocatedEncoding();
+#endif
+}
+
 bool TranslatorVisitor::FCMGT_reg_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return FPCompareRegister(*this, Q, sz, Vm, Vn, Vd, ComparisonType::GT);
 }

@@ -37,4 +37,27 @@ template bool FPCompareEQ<u16>(u16 lhs, u16 rhs, FPCR fpcr, FPSR& fpsr);
 template bool FPCompareEQ<u32>(u32 lhs, u32 rhs, FPCR fpcr, FPSR& fpsr);
 template bool FPCompareEQ<u64>(u64 lhs, u64 rhs, FPCR fpcr, FPSR& fpsr);
 
+bool FPCompareGT(u16 lhs, u16 rhs, FPCR fpcr, FPSR& fpsr) {
+    const auto [lhs_type, lhs_sign, lhs_value] = FPUnpack(lhs, fpcr, fpsr);
+    const auto [rhs_type, rhs_sign, rhs_value] = FPUnpack(rhs, fpcr, fpsr);
+    if (lhs_type == FPType::QNaN || lhs_type == FPType::SNaN ||
+        rhs_type == FPType::QNaN || rhs_type == FPType::SNaN) {
+        FPProcessException(FPExc::InvalidOp, fpcr, fpsr);
+        return false;
+    }
+
+    const bool lhs_nonzero = lhs_type != FPType::Zero;
+    const bool rhs_nonzero = rhs_type != FPType::Zero;
+    if (!lhs_nonzero && !rhs_nonzero) {
+        return false;
+    }
+    if (lhs_sign != rhs_sign) {
+        return rhs_sign;
+    }
+
+    const auto lhs_magnitude = std::tie(lhs_nonzero, lhs_value.exponent, lhs_value.mantissa);
+    const auto rhs_magnitude = std::tie(rhs_nonzero, rhs_value.exponent, rhs_value.mantissa);
+    return lhs_sign ? lhs_magnitude < rhs_magnitude : lhs_magnitude > rhs_magnitude;
+}
+
 }  // namespace Dynarmic::FP

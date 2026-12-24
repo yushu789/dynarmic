@@ -570,7 +570,7 @@ INST(FRSQRTS_3,              "FRSQRTS",                                   "0Q001
 //INST(FCMGE_reg_3,            "FCMGE (register)",                          "0Q101110010mmmmm001001nnnnnddddd")
 //INST(FACGE_3,                "FACGE",                                     "0Q101110010mmmmm001011nnnnnddddd")
 //INST(FABD_3,                 "FABD",                                      "0Q101110110mmmmm000101nnnnnddddd")
-//INST(FCMGT_reg_3,            "FCMGT (register)",                          "0Q101110110mmmmm001001nnnnnddddd")
+INST(FCMGT_reg_3,            "FCMGT (register)",                          "0Q101110110mmmmm001001nnnnnddddd")
 //INST(FACGT_3,                "FACGT",                                     "0Q101110110mmmmm001011nnnnnddddd")
 //INST(FMAXNM_1,               "FMAXNM (vector)",                           "0Q001110010mmmmm000001nnnnnddddd")
 INST(FMLA_vec_1,             "FMLA (vector)",                             "0Q001110010mmmmm000011nnnnnddddd")
