@@ -5,6 +5,8 @@
 
 #include "dynarmic/common/fp/op/FPConvert.h"
 
+#include <type_traits>
+
 #include <mcl/bit/bit_field.hpp>
 #include <mcl/bitsizeof.hpp>
 #include <mcl/stdint.hpp>
@@ -89,5 +91,34 @@ template u32 FPConvert<u32, u16>(u16 op, FPCR fpcr, RoundingMode rounding_mode, 
 template u32 FPConvert<u32, u64>(u64 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
 template u64 FPConvert<u64, u16>(u16 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
 template u64 FPConvert<u64, u32>(u32 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
+
+template<typename FPT_FROM>
+u16 FPFromInteger(FPT_FROM op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr) {
+    static_assert(std::is_integral_v<FPT_FROM> && sizeof(FPT_FROM) <= sizeof(u64));
+
+    using UPT_FROM = std::make_unsigned_t<FPT_FROM>;
+    bool sign = false;
+    UPT_FROM magnitude;
+    if constexpr (std::is_signed_v<FPT_FROM>) {
+        sign = op < 0;
+        magnitude = sign ? UPT_FROM{0} - static_cast<UPT_FROM>(op) : static_cast<UPT_FROM>(op);
+    } else {
+        magnitude = op;
+    }
+
+    if (magnitude == 0) {
+        return 0;
+    }
+
+    const FPUnpacked unpacked{sign, static_cast<int>(normalized_point_position), static_cast<u64>(magnitude)};
+    return FPRound<u16>(unpacked, fpcr, rounding_mode, fpsr);
+}
+
+template u16 FPFromInteger<s16>(s16 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
+template u16 FPFromInteger<u16>(u16 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
+template u16 FPFromInteger<s32>(s32 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
+template u16 FPFromInteger<u32>(u32 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
+template u16 FPFromInteger<s64>(s64 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
+template u16 FPFromInteger<u64>(u64 op, FPCR fpcr, RoundingMode rounding_mode, FPSR& fpsr);
 
 }  // namespace Dynarmic::FP

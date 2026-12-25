@@ -120,6 +120,56 @@ bool FloatConvertToInteger(TranslatorVisitor& v, bool Q, bool sz, Vec Vn, Vec Vd
     return true;
 }
 
+bool IntegerConvertToFloatHalf(TranslatorVisitor& v, size_t num_elements, Vec Vn, Vec Vd, Signedness signedness) {
+#if defined(_M_X64) || defined(__x86_64__)
+    const IR::U128 operand = v.V(128, Vn);
+    const FP::RoundingMode rounding_mode = v.ir.current_location->FPCR().RMode();
+    IR::U128 result = v.ir.ZeroVector();
+
+    for (size_t i = 0; i < num_elements; i++) {
+        const IR::U16 element = v.ir.VectorGetElement(16, operand, i);
+        const IR::U16 converted = signedness == Signedness::Signed
+                                    ? v.ir.FPSignedIntegerToHalf(element, rounding_mode)
+                                    : v.ir.FPUnsignedIntegerToHalf(element, rounding_mode);
+        result = v.ir.VectorSetElement(16, result, i, converted);
+    }
+
+    v.V(128, Vd, result);
+    return true;
+#else
+    (void)num_elements;
+    (void)Vn;
+    (void)Vd;
+    (void)signedness;
+    return v.UnallocatedEncoding();
+#endif
+}
+
+bool FloatConvertToIntegerHalf(TranslatorVisitor& v, size_t num_elements, Vec Vn, Vec Vd, Signedness signedness, FP::RoundingMode rounding_mode) {
+#if defined(_M_X64) || defined(__x86_64__)
+    const IR::U128 operand = v.V(128, Vn);
+    IR::U128 result = v.ir.ZeroVector();
+
+    for (size_t i = 0; i < num_elements; i++) {
+        const IR::U16 element = v.ir.VectorGetElement(16, operand, i);
+        const IR::U16 converted = signedness == Signedness::Signed
+                                    ? v.ir.FPToFixedS16(element, 0, rounding_mode)
+                                    : v.ir.FPToFixedU16(element, 0, rounding_mode);
+        result = v.ir.VectorSetElement(16, result, i, converted);
+    }
+
+    v.V(128, Vd, result);
+    return true;
+#else
+    (void)num_elements;
+    (void)Vn;
+    (void)Vd;
+    (void)signedness;
+    (void)rounding_mode;
+    return v.UnallocatedEncoding();
+#endif
+}
+
 bool FloatRoundToIntegral(TranslatorVisitor& v, bool Q, bool sz, Vec Vn, Vec Vd, FP::RoundingMode rounding_mode, bool exact) {
     if (sz && !Q) {
         return v.ReservedValue();
@@ -432,6 +482,102 @@ bool TranslatorVisitor::FCVTN(bool Q, bool sz, Vec Vn, Vec Vd) {
 
     Vpart(datasize, Vd, Q, result);
     return true;
+}
+
+bool TranslatorVisitor::FCVTNS_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Signed, FP::RoundingMode::ToNearest_TieEven);
+}
+
+bool TranslatorVisitor::FCVTNS_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Signed, FP::RoundingMode::ToNearest_TieEven);
+}
+
+bool TranslatorVisitor::FCVTMS_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Signed, FP::RoundingMode::TowardsMinusInfinity);
+}
+
+bool TranslatorVisitor::FCVTMS_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Signed, FP::RoundingMode::TowardsMinusInfinity);
+}
+
+bool TranslatorVisitor::FCVTAS_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Signed, FP::RoundingMode::ToNearest_TieAwayFromZero);
+}
+
+bool TranslatorVisitor::FCVTAS_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Signed, FP::RoundingMode::ToNearest_TieAwayFromZero);
+}
+
+bool TranslatorVisitor::FCVTPS_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Signed, FP::RoundingMode::TowardsPlusInfinity);
+}
+
+bool TranslatorVisitor::FCVTPS_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Signed, FP::RoundingMode::TowardsPlusInfinity);
+}
+
+bool TranslatorVisitor::FCVTZS_int_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Signed, FP::RoundingMode::TowardsZero);
+}
+
+bool TranslatorVisitor::FCVTZS_int_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Signed, FP::RoundingMode::TowardsZero);
+}
+
+bool TranslatorVisitor::FCVTNU_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::ToNearest_TieEven);
+}
+
+bool TranslatorVisitor::FCVTNU_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::ToNearest_TieEven);
+}
+
+bool TranslatorVisitor::FCVTMU_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::TowardsMinusInfinity);
+}
+
+bool TranslatorVisitor::FCVTMU_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::TowardsMinusInfinity);
+}
+
+bool TranslatorVisitor::FCVTAU_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::ToNearest_TieAwayFromZero);
+}
+
+bool TranslatorVisitor::FCVTAU_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::ToNearest_TieAwayFromZero);
+}
+
+bool TranslatorVisitor::FCVTPU_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::TowardsPlusInfinity);
+}
+
+bool TranslatorVisitor::FCVTPU_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::TowardsPlusInfinity);
+}
+
+bool TranslatorVisitor::FCVTZU_int_1(Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, 1, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::TowardsZero);
+}
+
+bool TranslatorVisitor::FCVTZU_int_3(bool Q, Vec Vn, Vec Vd) {
+    return FloatConvertToIntegerHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Unsigned, FP::RoundingMode::TowardsZero);
+}
+
+bool TranslatorVisitor::SCVTF_int_1(Vec Vn, Vec Vd) {
+    return IntegerConvertToFloatHalf(*this, 1, Vn, Vd, Signedness::Signed);
+}
+
+bool TranslatorVisitor::SCVTF_int_3(bool Q, Vec Vn, Vec Vd) {
+    return IntegerConvertToFloatHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Signed);
+}
+
+bool TranslatorVisitor::UCVTF_int_1(Vec Vn, Vec Vd) {
+    return IntegerConvertToFloatHalf(*this, 1, Vn, Vd, Signedness::Unsigned);
+}
+
+bool TranslatorVisitor::UCVTF_int_3(bool Q, Vec Vn, Vec Vd) {
+    return IntegerConvertToFloatHalf(*this, Q ? 8 : 4, Vn, Vd, Signedness::Unsigned);
 }
 
 bool TranslatorVisitor::FCVTNS_4(bool Q, bool sz, Vec Vn, Vec Vd) {

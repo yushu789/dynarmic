@@ -11,14 +11,20 @@ namespace Dynarmic::A64 {
 bool TranslatorVisitor::SCVTF_float_int(bool sf, Imm<2> type, Reg Rn, Vec Vd) {
     const size_t intsize = sf ? 64 : 32;
     const auto fltsize = FPGetDataSize(type);
-    if (!fltsize || *fltsize == 16) {
+    if (!fltsize) {
         return UnallocatedEncoding();
     }
 
     const IR::U32U64 intval = X(intsize, Rn);
-    IR::U32U64 fltval;
+    IR::U16U32U64 fltval;
 
-    if (*fltsize == 32) {
+    if (*fltsize == 16) {
+#if defined(_M_X64) || defined(__x86_64__)
+        fltval = ir.FPSignedIntegerToHalf(intval, ir.current_location->FPCR().RMode());
+#else
+        return UnallocatedEncoding();
+#endif
+    } else if (*fltsize == 32) {
         fltval = ir.FPSignedFixedToSingle(intval, 0, ir.current_location->FPCR().RMode());
     } else if (*fltsize == 64) {
         fltval = ir.FPSignedFixedToDouble(intval, 0, ir.current_location->FPCR().RMode());
@@ -34,14 +40,20 @@ bool TranslatorVisitor::SCVTF_float_int(bool sf, Imm<2> type, Reg Rn, Vec Vd) {
 bool TranslatorVisitor::UCVTF_float_int(bool sf, Imm<2> type, Reg Rn, Vec Vd) {
     const size_t intsize = sf ? 64 : 32;
     const auto fltsize = FPGetDataSize(type);
-    if (!fltsize || *fltsize == 16) {
+    if (!fltsize) {
         return UnallocatedEncoding();
     }
 
     const IR::U32U64 intval = X(intsize, Rn);
-    IR::U32U64 fltval;
+    IR::U16U32U64 fltval;
 
-    if (*fltsize == 32) {
+    if (*fltsize == 16) {
+#if defined(_M_X64) || defined(__x86_64__)
+        fltval = ir.FPUnsignedIntegerToHalf(intval, ir.current_location->FPCR().RMode());
+#else
+        return UnallocatedEncoding();
+#endif
+    } else if (*fltsize == 32) {
         fltval = ir.FPUnsignedFixedToSingle(intval, 0, ir.current_location->FPCR().RMode());
     } else if (*fltsize == 64) {
         fltval = ir.FPUnsignedFixedToDouble(intval, 0, ir.current_location->FPCR().RMode());

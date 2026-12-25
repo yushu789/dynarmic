@@ -296,20 +296,27 @@ bool Inst::WritesToFPSRCumulativeExceptionBits() const {
 
 bool Inst::ReadsFromAndWritesToFPSRCumulativeExceptionBits() const {
     switch (op) {
+    case Opcode::FPAdd16:
     case Opcode::FPAdd32:
     case Opcode::FPAdd64:
     case Opcode::FPCompare32:
     case Opcode::FPCompare64:
+    case Opcode::FPDiv16:
     case Opcode::FPDiv32:
     case Opcode::FPDiv64:
+    case Opcode::FPMax16:
     case Opcode::FPMax32:
     case Opcode::FPMax64:
+    case Opcode::FPMaxNumeric16:
     case Opcode::FPMaxNumeric32:
     case Opcode::FPMaxNumeric64:
+    case Opcode::FPMin16:
     case Opcode::FPMin32:
     case Opcode::FPMin64:
+    case Opcode::FPMinNumeric16:
     case Opcode::FPMinNumeric32:
     case Opcode::FPMinNumeric64:
+    case Opcode::FPMul16:
     case Opcode::FPMul32:
     case Opcode::FPMul64:
     case Opcode::FPMulAdd16:
@@ -318,6 +325,7 @@ bool Inst::ReadsFromAndWritesToFPSRCumulativeExceptionBits() const {
     case Opcode::FPMulSub16:
     case Opcode::FPMulSub32:
     case Opcode::FPMulSub64:
+    case Opcode::FPMulX16:
     case Opcode::FPRecipEstimate16:
     case Opcode::FPRecipEstimate32:
     case Opcode::FPRecipEstimate64:
@@ -338,6 +346,7 @@ bool Inst::ReadsFromAndWritesToFPSRCumulativeExceptionBits() const {
     case Opcode::FPRSqrtStepFused64:
     case Opcode::FPSqrt32:
     case Opcode::FPSqrt64:
+    case Opcode::FPSub16:
     case Opcode::FPSub32:
     case Opcode::FPSub64:
     case Opcode::FPHalfToDouble:
@@ -350,8 +359,10 @@ bool Inst::ReadsFromAndWritesToFPSRCumulativeExceptionBits() const {
     case Opcode::FPDoubleToFixedS64:
     case Opcode::FPDoubleToFixedU32:
     case Opcode::FPDoubleToFixedU64:
+    case Opcode::FPHalfToFixedS16:
     case Opcode::FPHalfToFixedS32:
     case Opcode::FPHalfToFixedS64:
+    case Opcode::FPHalfToFixedU16:
     case Opcode::FPHalfToFixedU32:
     case Opcode::FPHalfToFixedU64:
     case Opcode::FPSingleToFixedS32:
@@ -366,6 +377,12 @@ bool Inst::ReadsFromAndWritesToFPSRCumulativeExceptionBits() const {
     case Opcode::FPFixedS32ToDouble:
     case Opcode::FPFixedS64ToDouble:
     case Opcode::FPFixedS64ToSingle:
+    case Opcode::FPIntegerU16ToHalf:
+    case Opcode::FPIntegerS16ToHalf:
+    case Opcode::FPIntegerU32ToHalf:
+    case Opcode::FPIntegerS32ToHalf:
+    case Opcode::FPIntegerU64ToHalf:
+    case Opcode::FPIntegerS64ToHalf:
     case Opcode::FPVectorAdd32:
     case Opcode::FPVectorAdd64:
     case Opcode::FPVectorDiv32:

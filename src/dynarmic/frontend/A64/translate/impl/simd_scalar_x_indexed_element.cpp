@@ -68,22 +68,18 @@ bool MultiplyByElementHalfPrecision(TranslatorVisitor& v, Imm<1> L, Imm<1> M, Im
     const IR::U16 result = [&]() -> IR::U16 {
         IR::U16 operand1 = v.V_scalar(esize, Vn);
 
-        // TODO: Currently we don't implement half-precision paths
-        //       for regular multiplication and extended multiplication.
-
         if (extra_behavior == ExtraBehavior::None) {
-            ASSERT_FALSE("half-precision option unimplemented");
+            return v.ir.FPMul(operand1, element);
         }
 
         if (extra_behavior == ExtraBehavior::MultiplyExtended) {
-            ASSERT_FALSE("half-precision option unimplemented");
-        }
-
-        if (extra_behavior == ExtraBehavior::Subtract) {
-            operand1 = v.ir.FPNeg(operand1);
+            return v.ir.FPMulX(operand1, element);
         }
 
         const IR::U16 operand2 = v.V_scalar(esize, Vd);
+        if (extra_behavior == ExtraBehavior::Subtract) {
+            return v.ir.FPMulSub(operand2, operand1, element);
+        }
         return v.ir.FPMulAdd(operand2, operand1, element);
     }();
 
@@ -102,6 +98,14 @@ bool TranslatorVisitor::FMLA_elt_2(bool sz, Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm
 
 bool TranslatorVisitor::FMLS_elt_1(Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm<1> H, Vec Vn, Vec Vd) {
     return MultiplyByElementHalfPrecision(*this, L, M, Vmlo, H, Vn, Vd, ExtraBehavior::Subtract);
+}
+
+bool TranslatorVisitor::FMUL_elt_1(Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm<1> H, Vec Vn, Vec Vd) {
+    return MultiplyByElementHalfPrecision(*this, L, M, Vmlo, H, Vn, Vd, ExtraBehavior::None);
+}
+
+bool TranslatorVisitor::FMULX_elt_1(Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm<1> H, Vec Vn, Vec Vd) {
+    return MultiplyByElementHalfPrecision(*this, L, M, Vmlo, H, Vn, Vd, ExtraBehavior::MultiplyExtended);
 }
 
 bool TranslatorVisitor::FMLS_elt_2(bool sz, Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm<1> H, Vec Vn, Vec Vd) {

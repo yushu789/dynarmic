@@ -270,6 +270,24 @@ bool TranslatorVisitor::FABD_2(bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return true;
 }
 
+bool TranslatorVisitor::FABD_1(Vec Vm, Vec Vn, Vec Vd) {
+    const IR::U16U32U64 operand1 = V_scalar(16, Vn);
+    const IR::U16U32U64 operand2 = V_scalar(16, Vm);
+    const IR::U16U32U64 result = ir.FPAbs(ir.FPSub(operand1, operand2));
+
+    V_scalar(16, Vd, result);
+    return true;
+}
+
+bool TranslatorVisitor::FMULX_vec_1(Vec Vm, Vec Vn, Vec Vd) {
+    const IR::U16U32U64 operand1 = V_scalar(16, Vn);
+    const IR::U16U32U64 operand2 = V_scalar(16, Vm);
+    const IR::U16U32U64 result = ir.FPMulX(operand1, operand2);
+
+    V_scalar(16, Vd, result);
+    return true;
+}
+
 bool TranslatorVisitor::FMULX_vec_2(bool sz, Vec Vm, Vec Vn, Vec Vd) {
     const size_t esize = sz ? 64 : 32;
 

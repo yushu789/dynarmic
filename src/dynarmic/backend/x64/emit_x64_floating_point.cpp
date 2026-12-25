@@ -409,12 +409,28 @@ void EmitX64::EmitFPNeg64(EmitContext& ctx, IR::Inst* inst) {
     FPNeg<64>(code, ctx, inst);
 }
 
+static void EmitFPHalfBinaryOperation(BlockOfCode& code, EmitContext& ctx, IR::Inst* inst, u16 (*fn)(u16, u16, FP::FPCR, FP::FPSR&)) {
+    auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    ctx.reg_alloc.HostCall(inst, args[0], args[1]);
+    code.mov(code.ABI_PARAM3.cvt32(), ctx.FPCR().Value());
+    code.lea(code.ABI_PARAM4, code.ptr[code.r15 + code.GetJitStateInfo().offsetof_fpsr_exc]);
+    code.CallFunction(fn);
+}
+
+void EmitX64::EmitFPAdd16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPAdd);
+}
+
 void EmitX64::EmitFPAdd32(EmitContext& ctx, IR::Inst* inst) {
     FPThreeOp<32>(code, ctx, inst, &Xbyak::CodeGenerator::addss);
 }
 
 void EmitX64::EmitFPAdd64(EmitContext& ctx, IR::Inst* inst) {
     FPThreeOp<64>(code, ctx, inst, &Xbyak::CodeGenerator::addsd);
+}
+
+void EmitX64::EmitFPDiv16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPDiv);
 }
 
 void EmitX64::EmitFPDiv32(EmitContext& ctx, IR::Inst* inst) {
@@ -589,8 +605,16 @@ void EmitX64::EmitFPMax32(EmitContext& ctx, IR::Inst* inst) {
     EmitFPMinMax<32, true>(code, ctx, inst);
 }
 
+void EmitX64::EmitFPMax16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPMax);
+}
+
 void EmitX64::EmitFPMax64(EmitContext& ctx, IR::Inst* inst) {
     EmitFPMinMax<64, true>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPMaxNumeric16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPMaxNumeric);
 }
 
 void EmitX64::EmitFPMaxNumeric32(EmitContext& ctx, IR::Inst* inst) {
@@ -605,8 +629,16 @@ void EmitX64::EmitFPMin32(EmitContext& ctx, IR::Inst* inst) {
     EmitFPMinMax<32, false>(code, ctx, inst);
 }
 
+void EmitX64::EmitFPMin16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPMin);
+}
+
 void EmitX64::EmitFPMin64(EmitContext& ctx, IR::Inst* inst) {
     EmitFPMinMax<64, false>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPMinNumeric16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPMinNumeric);
 }
 
 void EmitX64::EmitFPMinNumeric32(EmitContext& ctx, IR::Inst* inst) {
@@ -619,6 +651,10 @@ void EmitX64::EmitFPMinNumeric64(EmitContext& ctx, IR::Inst* inst) {
 
 void EmitX64::EmitFPMul32(EmitContext& ctx, IR::Inst* inst) {
     FPThreeOp<32>(code, ctx, inst, &Xbyak::CodeGenerator::mulss);
+}
+
+void EmitX64::EmitFPMul16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPMul);
 }
 
 void EmitX64::EmitFPMul64(EmitContext& ctx, IR::Inst* inst) {
@@ -908,6 +944,10 @@ static void EmitFPMulX(BlockOfCode& code, EmitContext& ctx, IR::Inst* inst) {
 
 void EmitX64::EmitFPMulX32(EmitContext& ctx, IR::Inst* inst) {
     EmitFPMulX<32>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPMulX16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPMulX);
 }
 
 void EmitX64::EmitFPMulX64(EmitContext& ctx, IR::Inst* inst) {
@@ -1425,6 +1465,10 @@ void EmitX64::EmitFPSqrt64(EmitContext& ctx, IR::Inst* inst) {
     FPTwoOp<64>(code, ctx, inst, &Xbyak::CodeGenerator::sqrtsd);
 }
 
+void EmitX64::EmitFPSub16(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPHalfBinaryOperation(code, ctx, inst, &FP::FPSub);
+}
+
 void EmitX64::EmitFPSub32(EmitContext& ctx, IR::Inst* inst) {
     FPThreeOp<32>(code, ctx, inst, &Xbyak::CodeGenerator::subss);
 }
@@ -1621,6 +1665,22 @@ void EmitX64::EmitFPDoubleToSingle(EmitContext& ctx, IR::Inst* inst) {
         code.mov(code.ABI_PARAM3.cvt32(), static_cast<u32>(rounding_mode));
         code.lea(code.ABI_PARAM4, code.ptr[code.r15 + code.GetJitStateInfo().offsetof_fpsr_exc]);
         code.CallFunction(&FP::FPConvert<u32, u64>);
+    }
+}
+
+template<size_t isize, bool unsigned_>
+static void EmitFPIntegerToHalf(BlockOfCode& code, EmitContext& ctx, IR::Inst* inst) {
+    auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    const auto rounding_mode = static_cast<FP::RoundingMode>(args[1].GetImmediateU8());
+
+    ctx.reg_alloc.HostCall(inst, args[0]);
+    code.mov(code.ABI_PARAM2.cvt32(), ctx.FPCR().Value());
+    code.mov(code.ABI_PARAM3.cvt32(), static_cast<u32>(rounding_mode));
+    code.lea(code.ABI_PARAM4, code.ptr[code.r15 + code.GetJitStateInfo().offsetof_fpsr_exc]);
+    if constexpr (unsigned_) {
+        code.CallFunction(&FP::FPFromInteger<mcl::unsigned_integer_of_size<isize>>);
+    } else {
+        code.CallFunction(&FP::FPFromInteger<mcl::signed_integer_of_size<isize>>);
     }
 }
 
@@ -1844,6 +1904,30 @@ void EmitX64::EmitFPSingleToFixedU32(EmitContext& ctx, IR::Inst* inst) {
 
 void EmitX64::EmitFPSingleToFixedU64(EmitContext& ctx, IR::Inst* inst) {
     EmitFPToFixed<32, true, 64>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPIntegerS16ToHalf(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPIntegerToHalf<16, false>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPIntegerU16ToHalf(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPIntegerToHalf<16, true>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPIntegerS32ToHalf(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPIntegerToHalf<32, false>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPIntegerU32ToHalf(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPIntegerToHalf<32, true>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPIntegerS64ToHalf(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPIntegerToHalf<64, false>(code, ctx, inst);
+}
+
+void EmitX64::EmitFPIntegerU64ToHalf(EmitContext& ctx, IR::Inst* inst) {
+    EmitFPIntegerToHalf<64, true>(code, ctx, inst);
 }
 
 void EmitX64::EmitFPFixedS16ToSingle(EmitContext& ctx, IR::Inst* inst) {

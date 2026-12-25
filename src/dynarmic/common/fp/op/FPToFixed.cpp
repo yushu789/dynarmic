@@ -33,13 +33,13 @@ u64 FPToFixed(size_t ibits, FPT op, size_t fbits, bool unsigned_, FPCR fpcr, Rou
         FPProcessException(FPExc::InvalidOp, fpcr, fpsr);
     }
 
-    // Handle zero
-    if (value.mantissa == 0) {
+    if (sign && unsigned_) {
+        FPProcessException(FPExc::InvalidOp, fpcr, fpsr);
         return 0;
     }
 
-    if (sign && unsigned_) {
-        FPProcessException(FPExc::InvalidOp, fpcr, fpsr);
+    // Handle zero
+    if (value.mantissa == 0) {
         return 0;
     }
 
@@ -78,6 +78,10 @@ u64 FPToFixed(size_t ibits, FPT op, size_t fbits, bool unsigned_, FPCR fpcr, Rou
     // Detect Overflow
     const int min_exponent_for_overflow = static_cast<int>(ibits) - static_cast<int>(mcl::bit::highest_set_bit(value.mantissa + (round_up ? Safe::LogicalShiftRight<u64>(1, exponent) : 0))) - (unsigned_ ? 0 : 1);
     if (exponent >= min_exponent_for_overflow) {
+        if (unsigned_ && sign) {
+            FPProcessException(FPExc::InvalidOp, fpcr, fpsr);
+            return 0;
+        }
         // Positive overflow
         if (unsigned_ || !sign) {
             FPProcessException(FPExc::InvalidOp, fpcr, fpsr);

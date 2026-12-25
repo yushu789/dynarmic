@@ -7,35 +7,17 @@
 
 namespace Dynarmic::A64 {
 namespace {
-enum class MinMaxOperation {
-    Max,
-    MaxNumeric,
-    Min,
-    MinNumeric,
-};
-
-bool FPPairwiseMinMax(TranslatorVisitor& v, bool sz, Vec Vn, Vec Vd, MinMaxOperation operation) {
-    const size_t esize = sz ? 64 : 32;
-
+template<typename Operation>
+bool FPPairwise(TranslatorVisitor& v, size_t esize, Vec Vn, Vec Vd, Operation fn) {
+#if !defined(_M_X64) && !defined(__x86_64__)
+    if (esize == 16) {
+        return v.UnallocatedEncoding();
+    }
+#endif
     const IR::U128 operand = v.V(128, Vn);
-    const IR::U32U64 element1 = v.ir.VectorGetElement(esize, operand, 0);
-    const IR::U32U64 element2 = v.ir.VectorGetElement(esize, operand, 1);
-    const IR::U32U64 result = [&] {
-        switch (operation) {
-        case MinMaxOperation::Max:
-            return v.ir.FPMax(element1, element2);
-        case MinMaxOperation::MaxNumeric:
-            return v.ir.FPMaxNumeric(element1, element2);
-        case MinMaxOperation::Min:
-            return v.ir.FPMin(element1, element2);
-        case MinMaxOperation::MinNumeric:
-            return v.ir.FPMinNumeric(element1, element2);
-        default:
-            UNREACHABLE();
-        }
-    }();
-
-    v.V(128, Vd, v.ir.ZeroExtendToQuad(result));
+    const IR::UAny lhs = v.ir.VectorGetElement(esize, operand, 0);
+    const IR::UAny rhs = v.ir.VectorGetElement(esize, operand, 1);
+    v.V_scalar(esize, Vd, (v.ir.*fn)(lhs, rhs));
     return true;
 }
 }  // Anonymous namespace
@@ -52,29 +34,43 @@ bool TranslatorVisitor::ADDP_pair(Imm<2> size, Vec Vn, Vec Vd) {
     return true;
 }
 
-bool TranslatorVisitor::FADDP_pair_2(bool size, Vec Vn, Vec Vd) {
-    const size_t esize = size ? 64 : 32;
+bool TranslatorVisitor::FADDP_pair_1(Vec Vn, Vec Vd) {
+    return FPPairwise(*this, 16, Vn, Vd, &IREmitter::FPAdd);
+}
 
-    const IR::U32U64 operand1 = ir.VectorGetElement(esize, V(128, Vn), 0);
-    const IR::U32U64 operand2 = ir.VectorGetElement(esize, V(128, Vn), 1);
-    const IR::U128 result = ir.ZeroExtendToQuad(ir.FPAdd(operand1, operand2));
-    V(128, Vd, result);
-    return true;
+bool TranslatorVisitor::FADDP_pair_2(bool size, Vec Vn, Vec Vd) {
+    return FPPairwise(*this, size ? 64 : 32, Vn, Vd, &IREmitter::FPAdd);
+}
+
+bool TranslatorVisitor::FMAXNMP_pair_1(Vec Vn, Vec Vd) {
+    return FPPairwise(*this, 16, Vn, Vd, &IREmitter::FPMaxNumeric);
 }
 
 bool TranslatorVisitor::FMAXNMP_pair_2(bool sz, Vec Vn, Vec Vd) {
-    return FPPairwiseMinMax(*this, sz, Vn, Vd, MinMaxOperation::MaxNumeric);
+    return FPPairwise(*this, sz ? 64 : 32, Vn, Vd, &IREmitter::FPMaxNumeric);
+}
+
+bool TranslatorVisitor::FMAXP_pair_1(Vec Vn, Vec Vd) {
+    return FPPairwise(*this, 16, Vn, Vd, &IREmitter::FPMax);
 }
 
 bool TranslatorVisitor::FMAXP_pair_2(bool sz, Vec Vn, Vec Vd) {
-    return FPPairwiseMinMax(*this, sz, Vn, Vd, MinMaxOperation::Max);
+    return FPPairwise(*this, sz ? 64 : 32, Vn, Vd, &IREmitter::FPMax);
+}
+
+bool TranslatorVisitor::FMINNMP_pair_1(Vec Vn, Vec Vd) {
+    return FPPairwise(*this, 16, Vn, Vd, &IREmitter::FPMinNumeric);
 }
 
 bool TranslatorVisitor::FMINNMP_pair_2(bool sz, Vec Vn, Vec Vd) {
-    return FPPairwiseMinMax(*this, sz, Vn, Vd, MinMaxOperation::MinNumeric);
+    return FPPairwise(*this, sz ? 64 : 32, Vn, Vd, &IREmitter::FPMinNumeric);
+}
+
+bool TranslatorVisitor::FMINP_pair_1(Vec Vn, Vec Vd) {
+    return FPPairwise(*this, 16, Vn, Vd, &IREmitter::FPMin);
 }
 
 bool TranslatorVisitor::FMINP_pair_2(bool sz, Vec Vn, Vec Vd) {
-    return FPPairwiseMinMax(*this, sz, Vn, Vd, MinMaxOperation::Min);
+    return FPPairwise(*this, sz ? 64 : 32, Vn, Vd, &IREmitter::FPMin);
 }
 }  // namespace Dynarmic::A64

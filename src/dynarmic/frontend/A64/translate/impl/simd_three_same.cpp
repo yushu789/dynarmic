@@ -279,12 +279,17 @@ bool PairedMinMaxOperation(TranslatorVisitor& v, bool Q, Imm<2> size, Vec Vm, Ve
     return true;
 }
 
-bool FPPairedMinMax(TranslatorVisitor& v, bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd, IR::U32U64 (IREmitter::*fn)(const IR::U32U64&, const IR::U32U64&)) {
-    if (sz && !Q) {
+template<typename Operation>
+bool FPPaired(TranslatorVisitor& v, bool Q, size_t esize, Vec Vm, Vec Vn, Vec Vd, Operation fn) {
+#if !defined(_M_X64) && !defined(__x86_64__)
+    if (esize == 16) {
+        return v.UnallocatedEncoding();
+    }
+#endif
+    if (esize == 64 && !Q) {
         return v.ReservedValue();
     }
 
-    const size_t esize = sz ? 64 : 32;
     const size_t datasize = Q ? 128 : 64;
     const size_t elements = datasize / esize;
     const size_t boundary = elements / 2;
@@ -655,6 +660,24 @@ bool TranslatorVisitor::FACGE_3([[maybe_unused]] bool Q, [[maybe_unused]] Vec Vm
 #endif
 }
 
+bool TranslatorVisitor::FABD_3(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    const size_t esize = 16;
+    const size_t datasize = Q ? 128 : 64;
+    const size_t elements = datasize / esize;
+
+    const IR::U128 operand1 = V(datasize, Vn);
+    const IR::U128 operand2 = V(datasize, Vm);
+    IR::U128 result = ir.ZeroVector();
+    for (size_t i = 0; i < elements; i++) {
+        const IR::U16U32U64 lhs = ir.VectorGetElement(esize, operand1, i);
+        const IR::U16U32U64 rhs = ir.VectorGetElement(esize, operand2, i);
+        result = ir.VectorSetElement(esize, result, i, ir.FPAbs(ir.FPSub(lhs, rhs)));
+    }
+
+    V(datasize, Vd, result);
+    return true;
+}
+
 bool TranslatorVisitor::FACGE_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return FPCompareRegister(*this, sz ? 64 : 32, Q, Vm, Vn, Vd, ComparisonType::AbsoluteGE);
 }
@@ -669,6 +692,81 @@ bool TranslatorVisitor::FACGT_3([[maybe_unused]] bool Q, [[maybe_unused]] Vec Vm
 
 bool TranslatorVisitor::FACGT_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return FPCompareRegister(*this, sz ? 64 : 32, Q, Vm, Vn, Vd, ComparisonType::AbsoluteGT);
+}
+
+enum class FPHalfOperation {
+    Add,
+    Sub,
+    Mul,
+    Div,
+    MulX,
+    Max,
+    MaxNumeric,
+    Min,
+    MinNumeric,
+};
+
+IR::U16U32U64 FPHalfBinaryOperation(TranslatorVisitor& v, FPHalfOperation operation, const IR::U16U32U64& lhs, const IR::U16U32U64& rhs) {
+    switch (operation) {
+    case FPHalfOperation::Add:
+        return v.ir.FPAdd(lhs, rhs);
+    case FPHalfOperation::Sub:
+        return v.ir.FPSub(lhs, rhs);
+    case FPHalfOperation::Mul:
+        return v.ir.FPMul(lhs, rhs);
+    case FPHalfOperation::Div:
+        return v.ir.FPDiv(lhs, rhs);
+    case FPHalfOperation::MulX:
+        return v.ir.FPMulX(lhs, rhs);
+    case FPHalfOperation::Max:
+        return v.ir.FPMax(lhs, rhs);
+    case FPHalfOperation::MaxNumeric:
+        return v.ir.FPMaxNumeric(lhs, rhs);
+    case FPHalfOperation::Min:
+        return v.ir.FPMin(lhs, rhs);
+    case FPHalfOperation::MinNumeric:
+        return v.ir.FPMinNumeric(lhs, rhs);
+    }
+    UNREACHABLE();
+}
+
+bool FPHalfVectorBinaryOperation(TranslatorVisitor& v, bool Q, FPHalfOperation operation, Vec Vn, Vec Vm, Vec Vd) {
+    const size_t esize = 16;
+    const size_t datasize = Q ? 128 : 64;
+    const size_t elements = datasize / esize;
+
+    const IR::U128 operand1 = v.V(datasize, Vn);
+    const IR::U128 operand2 = v.V(datasize, Vm);
+    IR::U128 result = v.ir.ZeroVector();
+    for (size_t i = 0; i < elements; i++) {
+        const IR::U16U32U64 lhs = v.ir.VectorGetElement(esize, operand1, i);
+        const IR::U16U32U64 rhs = v.ir.VectorGetElement(esize, operand2, i);
+        result = v.ir.VectorSetElement(esize, result, i, FPHalfBinaryOperation(v, operation, lhs, rhs));
+    }
+
+    v.V(datasize, Vd, result);
+    return true;
+}
+
+bool FPHalfVectorMulAddOperation(TranslatorVisitor& v, bool Q, bool subtract, Vec Vm, Vec Vn, Vec Vd) {
+    const size_t esize = 16;
+    const size_t datasize = Q ? 128 : 64;
+    const size_t elements = datasize / esize;
+
+    const IR::U128 addend = v.V(datasize, Vd);
+    const IR::U128 operand1 = v.V(datasize, Vn);
+    const IR::U128 operand2 = v.V(datasize, Vm);
+    IR::U128 result = v.ir.ZeroVector();
+    for (size_t i = 0; i < elements; i++) {
+        const IR::U16U32U64 a = v.ir.VectorGetElement(esize, addend, i);
+        const IR::U16U32U64 n = v.ir.VectorGetElement(esize, operand1, i);
+        const IR::U16U32U64 m = v.ir.VectorGetElement(esize, operand2, i);
+        const IR::U16U32U64 value = subtract ? v.ir.FPMulSub(a, n, m) : v.ir.FPMulAdd(a, n, m);
+        result = v.ir.VectorSetElement(esize, result, i, value);
+    }
+
+    v.V(datasize, Vd, result);
+    return true;
 }
 
 bool TranslatorVisitor::FADD_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
@@ -687,17 +785,12 @@ bool TranslatorVisitor::FADD_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return true;
 }
 
+bool TranslatorVisitor::FADD_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::Add, Vn, Vm, Vd);
+}
+
 bool TranslatorVisitor::FMLA_vec_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
-    const size_t datasize = Q ? 128 : 64;
-    const size_t esize = 16;
-
-    const IR::U128 operand1 = V(datasize, Vn);
-    const IR::U128 operand2 = V(datasize, Vm);
-    const IR::U128 operand3 = V(datasize, Vd);
-    const IR::U128 result = ir.FPVectorMulAdd(esize, operand3, operand1, operand2);
-
-    V(datasize, Vd, result);
-    return true;
+    return FPHalfVectorMulAddOperation(*this, Q, false, Vm, Vn, Vd);
 }
 
 bool TranslatorVisitor::FMLA_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
@@ -718,16 +811,7 @@ bool TranslatorVisitor::FMLA_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
 }
 
 bool TranslatorVisitor::FMLS_vec_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
-    const size_t datasize = Q ? 128 : 64;
-    const size_t esize = 16;
-
-    const IR::U128 operand1 = V(datasize, Vn);
-    const IR::U128 operand2 = V(datasize, Vm);
-    const IR::U128 operand3 = V(datasize, Vd);
-    const IR::U128 result = ir.FPVectorMulAdd(esize, operand3, ir.FPVectorNeg(esize, operand1), operand2);
-
-    V(datasize, Vd, result);
-    return true;
+    return FPHalfVectorMulAddOperation(*this, Q, true, Vm, Vn, Vd);
 }
 
 bool TranslatorVisitor::FMLS_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
@@ -987,6 +1071,10 @@ bool TranslatorVisitor::FSUB_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return true;
 }
 
+bool TranslatorVisitor::FSUB_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::Sub, Vn, Vm, Vd);
+}
+
 bool TranslatorVisitor::FRECPS_3(bool Q, Vec Vm, Vec Vn, Vec Vd) {
     const size_t esize = 16;
     const size_t datasize = Q ? 128 : 64;
@@ -1153,32 +1241,68 @@ bool TranslatorVisitor::FMAX_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return FPMinMaxOperation(*this, Q, sz, Vm, Vn, Vd, MinMaxOperation::Max);
 }
 
+bool TranslatorVisitor::FMAX_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::Max, Vn, Vm, Vd);
+}
+
 bool TranslatorVisitor::FMAXNM_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return FPMinMaxNumericOperation(*this, Q, sz, Vm, Vn, Vd, MinMaxOperation::Max);
 }
 
+bool TranslatorVisitor::FMAXNM_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::MaxNumeric, Vn, Vm, Vd);
+}
+
 bool TranslatorVisitor::FMAXNMP_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPPairedMinMax(*this, Q, sz, Vm, Vn, Vd, &IREmitter::FPMaxNumeric);
+    return FPPaired(*this, Q, sz ? 64 : 32, Vm, Vn, Vd, &IREmitter::FPMaxNumeric);
 }
 
 bool TranslatorVisitor::FMAXP_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPPairedMinMax(*this, Q, sz, Vm, Vn, Vd, &IREmitter::FPMax);
+    return FPPaired(*this, Q, sz ? 64 : 32, Vm, Vn, Vd, &IREmitter::FPMax);
 }
 
 bool TranslatorVisitor::FMIN_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return FPMinMaxOperation(*this, Q, sz, Vm, Vn, Vd, MinMaxOperation::Min);
 }
 
+bool TranslatorVisitor::FMIN_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::Min, Vn, Vm, Vd);
+}
+
 bool TranslatorVisitor::FMINNM_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return FPMinMaxNumericOperation(*this, Q, sz, Vm, Vn, Vd, MinMaxOperation::Min);
 }
 
+bool TranslatorVisitor::FMINNM_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::MinNumeric, Vn, Vm, Vd);
+}
+
 bool TranslatorVisitor::FMINNMP_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPPairedMinMax(*this, Q, sz, Vm, Vn, Vd, &IREmitter::FPMinNumeric);
+    return FPPaired(*this, Q, sz ? 64 : 32, Vm, Vn, Vd, &IREmitter::FPMinNumeric);
 }
 
 bool TranslatorVisitor::FMINP_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPPairedMinMax(*this, Q, sz, Vm, Vn, Vd, &IREmitter::FPMin);
+    return FPPaired(*this, Q, sz ? 64 : 32, Vm, Vn, Vd, &IREmitter::FPMin);
+}
+
+bool TranslatorVisitor::FMAXNMP_vec_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPPaired(*this, Q, 16, Vm, Vn, Vd, &IREmitter::FPMaxNumeric);
+}
+
+bool TranslatorVisitor::FMAXP_vec_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPPaired(*this, Q, 16, Vm, Vn, Vd, &IREmitter::FPMax);
+}
+
+bool TranslatorVisitor::FMINNMP_vec_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPPaired(*this, Q, 16, Vm, Vn, Vd, &IREmitter::FPMinNumeric);
+}
+
+bool TranslatorVisitor::FMINP_vec_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPPaired(*this, Q, 16, Vm, Vn, Vd, &IREmitter::FPMin);
+}
+
+bool TranslatorVisitor::FADDP_vec_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPPaired(*this, Q, 16, Vm, Vn, Vd, &IREmitter::FPAdd);
 }
 
 bool TranslatorVisitor::FADDP_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
@@ -1210,6 +1334,14 @@ bool TranslatorVisitor::FMUL_vec_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
 
     V(datasize, Vd, result);
     return true;
+}
+
+bool TranslatorVisitor::FMUL_vec_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::Mul, Vn, Vm, Vd);
+}
+
+bool TranslatorVisitor::FMULX_vec_3(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::MulX, Vn, Vm, Vd);
 }
 
 bool TranslatorVisitor::FMULX_vec_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
@@ -1245,6 +1377,10 @@ bool TranslatorVisitor::FDIV_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
 
     V(datasize, Vd, result);
     return true;
+}
+
+bool TranslatorVisitor::FDIV_1(bool Q, Vec Vm, Vec Vn, Vec Vd) {
+    return FPHalfVectorBinaryOperation(*this, Q, FPHalfOperation::Div, Vn, Vm, Vd);
 }
 
 bool TranslatorVisitor::BIF(bool Q, Vec Vm, Vec Vn, Vec Vd) {

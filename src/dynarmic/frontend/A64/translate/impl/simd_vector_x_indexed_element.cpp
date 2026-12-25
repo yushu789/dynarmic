@@ -92,26 +92,29 @@ bool FPMultiplyByElementHalfPrecision(TranslatorVisitor& v, bool Q, Imm<1> L, Im
     const Vec Vm = Vmlo.ZeroExtend<Vec>();
     const size_t esize = 16;
     const size_t datasize = Q ? 128 : 64;
+    const size_t elements = datasize / esize;
 
-    const IR::U128 operand1 = v.V(datasize, Vn);
-    const IR::U128 operand2 = Q ? v.ir.VectorBroadcastElement(esize, v.V(idxdsize, Vm), index) : v.ir.VectorBroadcastElementLower(esize, v.V(idxdsize, Vm), index);
+    const IR::U16U32U64 element = v.ir.VectorGetElement(esize, v.V(idxdsize, Vm), index);
     const IR::U128 operand3 = v.V(datasize, Vd);
-
-    // TODO: We currently don't implement half-precision paths for
-    //       regular multiplies and extended multiplies.
-    const IR::U128 result = [&] {
-        switch (extra_behavior) {
-        case ExtraBehavior::None:
-            break;
-        case ExtraBehavior::Extended:
-            break;
-        case ExtraBehavior::Accumulate:
-            return v.ir.FPVectorMulAdd(esize, operand3, operand1, operand2);
-        case ExtraBehavior::Subtract:
-            return v.ir.FPVectorMulAdd(esize, operand3, v.ir.FPVectorNeg(esize, operand1), operand2);
-        }
-        UNREACHABLE();
-    }();
+    const IR::U128 operand1 = v.V(datasize, Vn);
+    IR::U128 result = v.ir.ZeroVector();
+    for (size_t i = 0; i < elements; i++) {
+        const IR::U16U32U64 n = v.ir.VectorGetElement(esize, operand1, i);
+        const IR::U16U32U64 value = [&]() -> IR::U16U32U64 {
+            switch (extra_behavior) {
+            case ExtraBehavior::None:
+                return v.ir.FPMul(n, element);
+            case ExtraBehavior::Extended:
+                return v.ir.FPMulX(n, element);
+            case ExtraBehavior::Accumulate:
+                return v.ir.FPMulAdd(v.ir.VectorGetElement(esize, operand3, i), n, element);
+            case ExtraBehavior::Subtract:
+                return v.ir.FPMulSub(v.ir.VectorGetElement(esize, operand3, i), n, element);
+            }
+            UNREACHABLE();
+        }();
+        result = v.ir.VectorSetElement(esize, result, i, value);
+    }
     v.V(datasize, Vd, result);
     return true;
 }
@@ -307,8 +310,16 @@ bool TranslatorVisitor::FMLS_elt_4(bool Q, bool sz, Imm<1> L, Imm<1> M, Imm<4> V
     return FPMultiplyByElement(*this, Q, sz, L, M, Vmlo, H, Vn, Vd, ExtraBehavior::Subtract);
 }
 
+bool TranslatorVisitor::FMUL_elt_3(bool Q, Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm<1> H, Vec Vn, Vec Vd) {
+    return FPMultiplyByElementHalfPrecision(*this, Q, L, M, Vmlo, H, Vn, Vd, ExtraBehavior::None);
+}
+
 bool TranslatorVisitor::FMUL_elt_4(bool Q, bool sz, Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm<1> H, Vec Vn, Vec Vd) {
     return FPMultiplyByElement(*this, Q, sz, L, M, Vmlo, H, Vn, Vd, ExtraBehavior::None);
+}
+
+bool TranslatorVisitor::FMULX_elt_3(bool Q, Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm<1> H, Vec Vn, Vec Vd) {
+    return FPMultiplyByElementHalfPrecision(*this, Q, L, M, Vmlo, H, Vn, Vd, ExtraBehavior::Extended);
 }
 
 bool TranslatorVisitor::FMULX_elt_4(bool Q, bool sz, Imm<1> L, Imm<1> M, Imm<4> Vmlo, Imm<1> H, Vec Vn, Vec Vd) {

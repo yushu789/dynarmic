@@ -328,17 +328,17 @@ public:
     U128 ZeroVector();
 
     U16U32U64 FPAbs(const U16U32U64& a);
-    U32U64 FPAdd(const U32U64& a, const U32U64& b);
+    U16U32U64 FPAdd(const U16U32U64& a, const U16U32U64& b);
     NZCV FPCompare(const U32U64& a, const U32U64& b, bool exc_on_qnan);
-    U32U64 FPDiv(const U32U64& a, const U32U64& b);
-    U32U64 FPMax(const U32U64& a, const U32U64& b);
-    U32U64 FPMaxNumeric(const U32U64& a, const U32U64& b);
-    U32U64 FPMin(const U32U64& a, const U32U64& b);
-    U32U64 FPMinNumeric(const U32U64& a, const U32U64& b);
-    U32U64 FPMul(const U32U64& a, const U32U64& b);
+    U16U32U64 FPDiv(const U16U32U64& a, const U16U32U64& b);
+    U16U32U64 FPMax(const U16U32U64& a, const U16U32U64& b);
+    U16U32U64 FPMaxNumeric(const U16U32U64& a, const U16U32U64& b);
+    U16U32U64 FPMin(const U16U32U64& a, const U16U32U64& b);
+    U16U32U64 FPMinNumeric(const U16U32U64& a, const U16U32U64& b);
+    U16U32U64 FPMul(const U16U32U64& a, const U16U32U64& b);
     U16U32U64 FPMulAdd(const U16U32U64& addend, const U16U32U64& op1, const U16U32U64& op2);
     U16U32U64 FPMulSub(const U16U32U64& minuend, const U16U32U64& op1, const U16U32U64& op2);
-    U32U64 FPMulX(const U32U64& a, const U32U64& b);
+    U16U32U64 FPMulX(const U16U32U64& a, const U16U32U64& b);
     U16U32U64 FPNeg(const U16U32U64& a);
     U16U32U64 FPRecipEstimate(const U16U32U64& a);
     U16U32U64 FPRecipExponent(const U16U32U64& a);
@@ -347,7 +347,7 @@ public:
     U16U32U64 FPRSqrtEstimate(const U16U32U64& a);
     U16U32U64 FPRSqrtStepFused(const U16U32U64& a, const U16U32U64& b);
     U32U64 FPSqrt(const U32U64& a);
-    U32U64 FPSub(const U32U64& a, const U32U64& b);
+    U16U32U64 FPSub(const U16U32U64& a, const U16U32U64& b);
     U16 FPDoubleToHalf(const U64& a, FP::RoundingMode rounding);
     U32 FPDoubleToSingle(const U64& a, FP::RoundingMode rounding);
     U64 FPHalfToDouble(const U16& a, FP::RoundingMode rounding);
@@ -364,6 +364,8 @@ public:
     U32 FPUnsignedFixedToSingle(const U16U32U64& a, size_t fbits, FP::RoundingMode rounding);
     U64 FPSignedFixedToDouble(const U16U32U64& a, size_t fbits, FP::RoundingMode rounding);
     U64 FPUnsignedFixedToDouble(const U16U32U64& a, size_t fbits, FP::RoundingMode rounding);
+    U16 FPSignedIntegerToHalf(const U16U32U64& a, FP::RoundingMode rounding);
+    U16 FPUnsignedIntegerToHalf(const U16U32U64& a, FP::RoundingMode rounding);
 
     U128 FPVectorAbs(size_t esize, const U128& a);
     U128 FPVectorAdd(size_t esize, const U128& a, const U128& b, bool fpcr_controlled = true);

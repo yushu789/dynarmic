@@ -102,8 +102,16 @@ bool ShouldTestInst(IR::Block& block) {
         case IR::Opcode::FPHalfToFixedU64:
         // Half-precision
         case IR::Opcode::FPAbs16:
+        case IR::Opcode::FPAdd16:
+        case IR::Opcode::FPDiv16:
+        case IR::Opcode::FPMax16:
+        case IR::Opcode::FPMaxNumeric16:
+        case IR::Opcode::FPMin16:
+        case IR::Opcode::FPMinNumeric16:
+        case IR::Opcode::FPMul16:
         case IR::Opcode::FPMulAdd16:
         case IR::Opcode::FPMulSub16:
+        case IR::Opcode::FPMulX16:
         case IR::Opcode::FPNeg16:
         case IR::Opcode::FPRecipEstimate16:
         case IR::Opcode::FPRecipExponent16:
@@ -111,6 +119,7 @@ bool ShouldTestInst(IR::Block& block) {
         case IR::Opcode::FPRoundInt16:
         case IR::Opcode::FPRSqrtEstimate16:
         case IR::Opcode::FPRSqrtStepFused16:
+        case IR::Opcode::FPSub16:
         case IR::Opcode::FPVectorAbs16:
         case IR::Opcode::FPVectorEqual16:
         case IR::Opcode::FPVectorGreater16:

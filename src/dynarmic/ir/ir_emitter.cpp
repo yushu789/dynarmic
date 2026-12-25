@@ -2097,10 +2097,12 @@ U16U32U64 IREmitter::FPAbs(const U16U32U64& a) {
     }
 }
 
-U32U64 IREmitter::FPAdd(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPAdd(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPAdd16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPAdd32, a, b);
     case Type::U64:
@@ -2125,10 +2127,12 @@ NZCV IREmitter::FPCompare(const U32U64& a, const U32U64& b, bool exc_on_qnan) {
     }
 }
 
-U32U64 IREmitter::FPDiv(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPDiv(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPDiv16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPDiv32, a, b);
     case Type::U64:
@@ -2138,10 +2142,12 @@ U32U64 IREmitter::FPDiv(const U32U64& a, const U32U64& b) {
     }
 }
 
-U32U64 IREmitter::FPMax(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPMax(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPMax16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPMax32, a, b);
     case Type::U64:
@@ -2151,10 +2157,12 @@ U32U64 IREmitter::FPMax(const U32U64& a, const U32U64& b) {
     }
 }
 
-U32U64 IREmitter::FPMaxNumeric(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPMaxNumeric(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPMaxNumeric16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPMaxNumeric32, a, b);
     case Type::U64:
@@ -2164,10 +2172,12 @@ U32U64 IREmitter::FPMaxNumeric(const U32U64& a, const U32U64& b) {
     }
 }
 
-U32U64 IREmitter::FPMin(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPMin(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPMin16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPMin32, a, b);
     case Type::U64:
@@ -2177,10 +2187,12 @@ U32U64 IREmitter::FPMin(const U32U64& a, const U32U64& b) {
     }
 }
 
-U32U64 IREmitter::FPMinNumeric(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPMinNumeric(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPMinNumeric16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPMinNumeric32, a, b);
     case Type::U64:
@@ -2190,10 +2202,12 @@ U32U64 IREmitter::FPMinNumeric(const U32U64& a, const U32U64& b) {
     }
 }
 
-U32U64 IREmitter::FPMul(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPMul(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPMul16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPMul32, a, b);
     case Type::U64:
@@ -2233,10 +2247,12 @@ U16U32U64 IREmitter::FPMulSub(const U16U32U64& a, const U16U32U64& b, const U16U
     }
 }
 
-U32U64 IREmitter::FPMulX(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPMulX(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPMulX16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPMulX32, a, b);
     case Type::U64:
@@ -2355,10 +2371,12 @@ U32U64 IREmitter::FPSqrt(const U32U64& a) {
     }
 }
 
-U32U64 IREmitter::FPSub(const U32U64& a, const U32U64& b) {
+U16U32U64 IREmitter::FPSub(const U16U32U64& a, const U16U32U64& b) {
     ASSERT(a.GetType() == b.GetType());
 
     switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPSub16, a, b);
     case Type::U32:
         return Inst<U32>(Opcode::FPSub32, a, b);
     case Type::U64:
@@ -2567,6 +2585,36 @@ U64 IREmitter::FPUnsignedFixedToDouble(const U16U32U64& a, size_t fbits, FP::Rou
         return Inst<U64>(Opcode::FPFixedU32ToDouble, a, fbits_imm, rounding_imm);
     case Type::U64:
         return Inst<U64>(Opcode::FPFixedU64ToDouble, a, fbits_imm, rounding_imm);
+    default:
+        UNREACHABLE();
+    }
+}
+
+U16 IREmitter::FPSignedIntegerToHalf(const U16U32U64& a, FP::RoundingMode rounding) {
+    const IR::U8 rounding_imm = Imm8(static_cast<u8>(rounding));
+
+    switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPIntegerS16ToHalf, a, rounding_imm);
+    case Type::U32:
+        return Inst<U16>(Opcode::FPIntegerS32ToHalf, a, rounding_imm);
+    case Type::U64:
+        return Inst<U16>(Opcode::FPIntegerS64ToHalf, a, rounding_imm);
+    default:
+        UNREACHABLE();
+    }
+}
+
+U16 IREmitter::FPUnsignedIntegerToHalf(const U16U32U64& a, FP::RoundingMode rounding) {
+    const IR::U8 rounding_imm = Imm8(static_cast<u8>(rounding));
+
+    switch (a.GetType()) {
+    case Type::U16:
+        return Inst<U16>(Opcode::FPIntegerU16ToHalf, a, rounding_imm);
+    case Type::U32:
+        return Inst<U16>(Opcode::FPIntegerU32ToHalf, a, rounding_imm);
+    case Type::U64:
+        return Inst<U16>(Opcode::FPIntegerU64ToHalf, a, rounding_imm);
     default:
         UNREACHABLE();
     }
