@@ -33,11 +33,6 @@ u64 FPToFixed(size_t ibits, FPT op, size_t fbits, bool unsigned_, FPCR fpcr, Rou
         FPProcessException(FPExc::InvalidOp, fpcr, fpsr);
     }
 
-    if (sign && unsigned_) {
-        FPProcessException(FPExc::InvalidOp, fpcr, fpsr);
-        return 0;
-    }
-
     // Handle zero
     if (value.mantissa == 0) {
         return 0;
@@ -73,6 +68,14 @@ u64 FPToFixed(size_t ibits, FPT op, size_t fbits, bool unsigned_, FPCR fpcr, Rou
 
     if (round_up) {
         int_result++;
+    }
+
+    // For unsigned conversions, a negative input is invalid only when the
+    // rounded integer is negative. Values such as -0.5 rounded to nearest-even
+    // become zero and only raise Inexact.
+    if (unsigned_ && sign && int_result != 0) {
+        FPProcessException(FPExc::InvalidOp, fpcr, fpsr);
+        return 0;
     }
 
     // Detect Overflow
