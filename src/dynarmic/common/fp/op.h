@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "dynarmic/common/fp/op/FPArithmetic.h"
 #include "dynarmic/common/fp/op/FPCompare.h"
 #include "dynarmic/common/fp/op/FPConvert.h"
 #include "dynarmic/common/fp/op/FPMulAdd.h"
