@@ -20,11 +20,8 @@ enum class Signedness {
     Unsigned
 };
 
-bool ScalarFPCompareAgainstZero(TranslatorVisitor& v, bool sz, Vec Vn, Vec Vd, ComparisonType type) {
-    const size_t esize = sz ? 64 : 32;
-    const size_t datasize = esize;
-
-    const IR::U128 operand = v.V(datasize, Vn);
+bool ScalarFPCompareAgainstZero(TranslatorVisitor& v, size_t esize, Vec Vn, Vec Vd, ComparisonType type) {
+    const IR::U128 operand = esize == 16 ? v.ir.ZeroExtendToQuad(v.V_scalar(16, Vn)) : v.V(esize, Vn);
     const IR::U128 zero = v.ir.ZeroVector();
     const IR::U128 result = [&] {
         switch (type) {
@@ -43,7 +40,7 @@ bool ScalarFPCompareAgainstZero(TranslatorVisitor& v, bool sz, Vec Vn, Vec Vd, C
         UNREACHABLE();
     }();
 
-    v.V_scalar(datasize, Vd, v.ir.VectorGetElement(esize, result, 0));
+    v.V_scalar(esize, Vd, v.ir.VectorGetElement(esize, result, 0));
     return true;
 }
 
@@ -98,32 +95,59 @@ bool TranslatorVisitor::ABS_1(Imm<2> size, Vec Vn, Vec Vd) {
 }
 
 bool TranslatorVisitor::FCMEQ_zero_1(Vec Vn, Vec Vd) {
-    const IR::U128 operand = ir.ZeroExtendToQuad(V_scalar(16, Vn));
-    const IR::U128 zero = ir.ZeroVector();
-    const IR::U128 result = ir.FPVectorEqual(16, operand, zero);
+    return ScalarFPCompareAgainstZero(*this, 16, Vn, Vd, ComparisonType::EQ);
+}
 
-    V_scalar(16, Vd, ir.VectorGetElement(16, result, 0));
-    return true;
+bool TranslatorVisitor::FCMGE_zero_1([[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return ScalarFPCompareAgainstZero(*this, 16, Vn, Vd, ComparisonType::GE);
+#else
+    return UnallocatedEncoding();
+#endif
+}
+
+bool TranslatorVisitor::FCMGT_zero_1([[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return ScalarFPCompareAgainstZero(*this, 16, Vn, Vd, ComparisonType::GT);
+#else
+    return UnallocatedEncoding();
+#endif
+}
+
+bool TranslatorVisitor::FCMLE_1([[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return ScalarFPCompareAgainstZero(*this, 16, Vn, Vd, ComparisonType::LE);
+#else
+    return UnallocatedEncoding();
+#endif
+}
+
+bool TranslatorVisitor::FCMLT_1([[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return ScalarFPCompareAgainstZero(*this, 16, Vn, Vd, ComparisonType::LT);
+#else
+    return UnallocatedEncoding();
+#endif
 }
 
 bool TranslatorVisitor::FCMEQ_zero_2(bool sz, Vec Vn, Vec Vd) {
-    return ScalarFPCompareAgainstZero(*this, sz, Vn, Vd, ComparisonType::EQ);
+    return ScalarFPCompareAgainstZero(*this, sz ? 64 : 32, Vn, Vd, ComparisonType::EQ);
 }
 
 bool TranslatorVisitor::FCMGE_zero_2(bool sz, Vec Vn, Vec Vd) {
-    return ScalarFPCompareAgainstZero(*this, sz, Vn, Vd, ComparisonType::GE);
+    return ScalarFPCompareAgainstZero(*this, sz ? 64 : 32, Vn, Vd, ComparisonType::GE);
 }
 
 bool TranslatorVisitor::FCMGT_zero_2(bool sz, Vec Vn, Vec Vd) {
-    return ScalarFPCompareAgainstZero(*this, sz, Vn, Vd, ComparisonType::GT);
+    return ScalarFPCompareAgainstZero(*this, sz ? 64 : 32, Vn, Vd, ComparisonType::GT);
 }
 
 bool TranslatorVisitor::FCMLE_2(bool sz, Vec Vn, Vec Vd) {
-    return ScalarFPCompareAgainstZero(*this, sz, Vn, Vd, ComparisonType::LE);
+    return ScalarFPCompareAgainstZero(*this, sz ? 64 : 32, Vn, Vd, ComparisonType::LE);
 }
 
 bool TranslatorVisitor::FCMLT_2(bool sz, Vec Vn, Vec Vd) {
-    return ScalarFPCompareAgainstZero(*this, sz, Vn, Vd, ComparisonType::LT);
+    return ScalarFPCompareAgainstZero(*this, sz ? 64 : 32, Vn, Vd, ComparisonType::LT);
 }
 
 bool TranslatorVisitor::FCVTAS_2(bool sz, Vec Vn, Vec Vd) {

@@ -113,6 +113,8 @@ bool ShouldTestInst(IR::Block& block) {
         case IR::Opcode::FPRSqrtStepFused16:
         case IR::Opcode::FPVectorAbs16:
         case IR::Opcode::FPVectorEqual16:
+        case IR::Opcode::FPVectorGreater16:
+        case IR::Opcode::FPVectorGreaterEqual16:
         case IR::Opcode::FPVectorMulAdd16:
         case IR::Opcode::FPVectorNeg16:
         case IR::Opcode::FPVectorRecipEstimate16:

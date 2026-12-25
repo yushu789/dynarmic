@@ -380,6 +380,7 @@ bool Inst::ReadsFromAndWritesToFPSRCumulativeExceptionBits() const {
     case Opcode::FPVectorGreater16:
     case Opcode::FPVectorGreater32:
     case Opcode::FPVectorGreater64:
+    case Opcode::FPVectorGreaterEqual16:
     case Opcode::FPVectorGreaterEqual32:
     case Opcode::FPVectorGreaterEqual64:
     case Opcode::FPVectorMul32:

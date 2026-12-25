@@ -93,12 +93,9 @@ enum class FPComparisonType {
     AbsoluteGT
 };
 
-bool ScalarFPCompareRegister(TranslatorVisitor& v, bool sz, Vec Vm, Vec Vn, Vec Vd, FPComparisonType type) {
-    const size_t esize = sz ? 64 : 32;
-    const size_t datasize = esize;
-
-    const IR::U128 operand1 = v.V(datasize, Vn);
-    const IR::U128 operand2 = v.V(datasize, Vm);
+bool ScalarFPCompareRegister(TranslatorVisitor& v, size_t esize, Vec Vm, Vec Vn, Vec Vd, FPComparisonType type) {
+    const IR::U128 operand1 = esize == 16 ? v.ir.ZeroExtendToQuad(v.V_scalar(16, Vn)) : v.V(esize, Vn);
+    const IR::U128 operand2 = esize == 16 ? v.ir.ZeroExtendToQuad(v.V_scalar(16, Vm)) : v.V(esize, Vm);
     const IR::U128 result = [&] {
         switch (type) {
         case FPComparisonType::EQ:
@@ -120,7 +117,7 @@ bool ScalarFPCompareRegister(TranslatorVisitor& v, bool sz, Vec Vm, Vec Vn, Vec 
         UNREACHABLE();
     }();
 
-    v.V_scalar(datasize, Vd, v.ir.VectorGetElement(esize, result, 0));
+    v.V_scalar(esize, Vd, v.ir.VectorGetElement(esize, result, 0));
     return true;
 }
 }  // Anonymous namespace
@@ -328,33 +325,60 @@ bool TranslatorVisitor::FRSQRTS_2(bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return true;
 }
 
+bool TranslatorVisitor::FACGE_1([[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return ScalarFPCompareRegister(*this, 16, Vm, Vn, Vd, FPComparisonType::AbsoluteGE);
+#else
+    return UnallocatedEncoding();
+#endif
+}
+
 bool TranslatorVisitor::FACGE_2(bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return ScalarFPCompareRegister(*this, sz, Vm, Vn, Vd, FPComparisonType::AbsoluteGE);
+    return ScalarFPCompareRegister(*this, sz ? 64 : 32, Vm, Vn, Vd, FPComparisonType::AbsoluteGE);
+}
+
+bool TranslatorVisitor::FACGT_1([[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return ScalarFPCompareRegister(*this, 16, Vm, Vn, Vd, FPComparisonType::AbsoluteGT);
+#else
+    return UnallocatedEncoding();
+#endif
 }
 
 bool TranslatorVisitor::FACGT_2(bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return ScalarFPCompareRegister(*this, sz, Vm, Vn, Vd, FPComparisonType::AbsoluteGT);
+    return ScalarFPCompareRegister(*this, sz ? 64 : 32, Vm, Vn, Vd, FPComparisonType::AbsoluteGT);
 }
 
 bool TranslatorVisitor::FCMEQ_reg_1(Vec Vm, Vec Vn, Vec Vd) {
-    const IR::U128 lhs = V(128, Vn);
-    const IR::U128 rhs = V(128, Vm);
-    const IR::U128 result = ir.FPVectorEqual(16, lhs, rhs);
-
-    V_scalar(16, Vd, ir.VectorGetElement(16, result, 0));
-    return true;
+    return ScalarFPCompareRegister(*this, 16, Vm, Vn, Vd, FPComparisonType::EQ);
 }
 
 bool TranslatorVisitor::FCMEQ_reg_2(bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return ScalarFPCompareRegister(*this, sz, Vm, Vn, Vd, FPComparisonType::EQ);
+    return ScalarFPCompareRegister(*this, sz ? 64 : 32, Vm, Vn, Vd, FPComparisonType::EQ);
+}
+
+bool TranslatorVisitor::FCMGE_reg_1([[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return ScalarFPCompareRegister(*this, 16, Vm, Vn, Vd, FPComparisonType::GE);
+#else
+    return UnallocatedEncoding();
+#endif
 }
 
 bool TranslatorVisitor::FCMGE_reg_2(bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return ScalarFPCompareRegister(*this, sz, Vm, Vn, Vd, FPComparisonType::GE);
+    return ScalarFPCompareRegister(*this, sz ? 64 : 32, Vm, Vn, Vd, FPComparisonType::GE);
+}
+
+bool TranslatorVisitor::FCMGT_reg_1([[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return ScalarFPCompareRegister(*this, 16, Vm, Vn, Vd, FPComparisonType::GT);
+#else
+    return UnallocatedEncoding();
+#endif
 }
 
 bool TranslatorVisitor::FCMGT_reg_2(bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return ScalarFPCompareRegister(*this, sz, Vm, Vn, Vd, FPComparisonType::GT);
+    return ScalarFPCompareRegister(*this, sz ? 64 : 32, Vm, Vn, Vd, FPComparisonType::GT);
 }
 
 bool TranslatorVisitor::SQSHL_reg_1(Imm<2> size, Vec Vm, Vec Vn, Vec Vd) {

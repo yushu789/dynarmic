@@ -98,6 +98,11 @@ void EmitIR<IR::Opcode::FPVectorGreater16>(biscuit::Assembler&, EmitContext&, IR
 }
 
 template<>
+void EmitIR<IR::Opcode::FPVectorGreaterEqual16>(biscuit::Assembler&, EmitContext&, IR::Inst*) {
+    UNIMPLEMENTED();
+}
+
+template<>
 void EmitIR<IR::Opcode::FPVectorGreater32>(biscuit::Assembler&, EmitContext&, IR::Inst*) {
     UNIMPLEMENTED();
 }

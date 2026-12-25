@@ -130,12 +130,11 @@ enum class ComparisonType {
     AbsoluteGT
 };
 
-bool FPCompareRegister(TranslatorVisitor& v, bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd, ComparisonType type) {
-    if (sz && !Q) {
+bool FPCompareRegister(TranslatorVisitor& v, size_t esize, bool Q, Vec Vm, Vec Vn, Vec Vd, ComparisonType type) {
+    if (esize == 64 && !Q) {
         return v.ReservedValue();
     }
 
-    const size_t esize = sz ? 64 : 32;
     const size_t datasize = Q ? 128 : 64;
 
     const IR::U128 operand1 = v.V(datasize, Vn);
@@ -648,12 +647,28 @@ bool TranslatorVisitor::FABD_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
     return true;
 }
 
+bool TranslatorVisitor::FACGE_3([[maybe_unused]] bool Q, [[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return FPCompareRegister(*this, 16, Q, Vm, Vn, Vd, ComparisonType::AbsoluteGE);
+#else
+    return UnallocatedEncoding();
+#endif
+}
+
 bool TranslatorVisitor::FACGE_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPCompareRegister(*this, Q, sz, Vm, Vn, Vd, ComparisonType::AbsoluteGE);
+    return FPCompareRegister(*this, sz ? 64 : 32, Q, Vm, Vn, Vd, ComparisonType::AbsoluteGE);
+}
+
+bool TranslatorVisitor::FACGT_3([[maybe_unused]] bool Q, [[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return FPCompareRegister(*this, 16, Q, Vm, Vn, Vd, ComparisonType::AbsoluteGT);
+#else
+    return UnallocatedEncoding();
+#endif
 }
 
 bool TranslatorVisitor::FACGT_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPCompareRegister(*this, Q, sz, Vm, Vn, Vd, ComparisonType::AbsoluteGT);
+    return FPCompareRegister(*this, sz ? 64 : 32, Q, Vm, Vn, Vd, ComparisonType::AbsoluteGT);
 }
 
 bool TranslatorVisitor::FADD_2(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
@@ -744,27 +759,31 @@ bool TranslatorVisitor::FCMEQ_reg_3(bool Q, Vec Vm, Vec Vn, Vec Vd) {
 }
 
 bool TranslatorVisitor::FCMEQ_reg_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPCompareRegister(*this, Q, sz, Vm, Vn, Vd, ComparisonType::EQ);
+    return FPCompareRegister(*this, sz ? 64 : 32, Q, Vm, Vn, Vd, ComparisonType::EQ);
+}
+
+bool TranslatorVisitor::FCMGE_reg_3([[maybe_unused]] bool Q, [[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
+#if defined(_M_X64) || defined(__x86_64__)
+    return FPCompareRegister(*this, 16, Q, Vm, Vn, Vd, ComparisonType::GE);
+#else
+    return UnallocatedEncoding();
+#endif
 }
 
 bool TranslatorVisitor::FCMGE_reg_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPCompareRegister(*this, Q, sz, Vm, Vn, Vd, ComparisonType::GE);
+    return FPCompareRegister(*this, sz ? 64 : 32, Q, Vm, Vn, Vd, ComparisonType::GE);
 }
 
 bool TranslatorVisitor::FCMGT_reg_3([[maybe_unused]] bool Q, [[maybe_unused]] Vec Vm, [[maybe_unused]] Vec Vn, [[maybe_unused]] Vec Vd) {
 #if defined(_M_X64) || defined(__x86_64__)
-    const size_t datasize = Q ? 128 : 64;
-    const IR::U128 lhs = V(datasize, Vn);
-    const IR::U128 rhs = V(datasize, Vm);
-    V(datasize, Vd, ir.FPVectorGreater(16, lhs, rhs));
-    return true;
+    return FPCompareRegister(*this, 16, Q, Vm, Vn, Vd, ComparisonType::GT);
 #else
     return UnallocatedEncoding();
 #endif
 }
 
 bool TranslatorVisitor::FCMGT_reg_4(bool Q, bool sz, Vec Vm, Vec Vn, Vec Vd) {
-    return FPCompareRegister(*this, Q, sz, Vm, Vn, Vd, ComparisonType::GT);
+    return FPCompareRegister(*this, sz ? 64 : 32, Q, Vm, Vn, Vd, ComparisonType::GT);
 }
 
 bool TranslatorVisitor::AND_asimd(bool Q, Vec Vm, Vec Vn, Vec Vd) {

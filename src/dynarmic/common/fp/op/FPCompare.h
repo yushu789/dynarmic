@@ -15,6 +15,8 @@ class FPSR;
 template<typename FPT>
 bool FPCompareEQ(FPT lhs, FPT rhs, FPCR fpcr, FPSR& fpsr);
 
+bool FPCompareGE(u16 lhs, u16 rhs, FPCR fpcr, FPSR& fpsr);
+
 bool FPCompareGT(u16 lhs, u16 rhs, FPCR fpcr, FPSR& fpsr);
 
 }  // namespace Dynarmic::FP

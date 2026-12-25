@@ -393,6 +393,11 @@ void EmitIR<IR::Opcode::FPVectorGreater16>(oaknut::CodeGenerator&, EmitContext&,
 }
 
 template<>
+void EmitIR<IR::Opcode::FPVectorGreaterEqual16>(oaknut::CodeGenerator&, EmitContext&, IR::Inst*) {
+    ASSERT_FALSE("FPVectorGreaterEqual16 is only emitted by the x64 translator");
+}
+
+template<>
 void EmitIR<IR::Opcode::FPVectorGreater32>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     EmitThreeOpArranged<32>(code, ctx, inst, [&](auto Vresult, auto Va, auto Vb) { code.FCMGT(Vresult, Va, Vb); });
 }
