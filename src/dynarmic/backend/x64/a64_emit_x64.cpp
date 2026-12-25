@@ -2863,12 +2863,23 @@ void A64EmitX64::EmitA64PointerAuth(A64EmitContext& ctx, IR::Inst* inst) {
     ctx.reg_alloc.HostCall(inst, {}, args[0], args[1], args[2]);
     const u64 pc = args[3].GetImmediateU64();
     EmitPinnedStore();
+    // Keep the status distinct from the full-width result. On Win64 the
+    // fifth argument follows the home area, on SysV it travels in r8.
+    code.sub(rsp, 16);
+#ifdef _WIN32
+    code.lea(r10, ptr[rsp + ABI_SHADOW_SPACE + 8]);
+    code.mov(qword[rsp + ABI_SHADOW_SPACE], r10);
+#else
+    code.lea(r8, ptr[rsp + ABI_SHADOW_SPACE + 8]);
+#endif
     Devirtualize<&A64::UserCallbacks::PointerAuth>(conf.callbacks).EmitCall(code);
     EmitPinnedLoad();
 
     Xbyak::Label success;
-    code.cmp(rax, -1);
-    code.jne(success, code.T_NEAR);
+    code.test(al, al);
+    code.mov(rax, qword[rsp + ABI_SHADOW_SPACE + 8]);
+    code.lea(rsp, ptr[rsp + 16]);
+    code.jnz(success, code.T_NEAR);
     code.mov(rax, pc);
     code.mov(qword[r15 + JSO(pc)], rax);
     Devirtualize<&A64::UserCallbacks::ExceptionRaised>(conf.callbacks).EmitCall(code, [&](RegList param) {

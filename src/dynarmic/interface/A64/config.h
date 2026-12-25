@@ -66,8 +66,6 @@ enum class PointerAuthOperation : std::uint32_t {
     GenerateCode,
 };
 
-inline constexpr std::uint64_t PointerAuthFailure = ~std::uint64_t{0};
-
 enum class DataCacheOperation {
     /// DC CISW
     CleanAndInvalidateBySetWay,
@@ -154,9 +152,9 @@ struct UserCallbacks {
     // Get value in the emulated counter-timer physical count register.
     virtual std::uint64_t GetCNTPCT() = 0;
 
-    /// Return PointerAuthFailure when signing or authentication fails.
-    virtual std::uint64_t PointerAuth(std::uint64_t, std::uint64_t, PointerAuthOperation) {
-        return PointerAuthFailure;
+    /// Write the result on success. All bit patterns, including -1, can be valid pointers.
+    virtual bool PointerAuth(std::uint64_t, std::uint64_t, PointerAuthOperation, std::uint64_t&) {
+        return false;
     }
 };
 
