@@ -2113,6 +2113,14 @@ void EmitX64::EmitFPVectorRSqrtStepFused64(EmitContext& ctx, IR::Inst* inst) {
     EmitRSqrtStepFused<64>(code, ctx, inst);
 }
 
+void EmitX64::EmitFPVectorSqrt16(EmitContext& ctx, IR::Inst* inst) {
+    EmitTwoOpFallback(code, ctx, inst, [](VectorArray<u16>& result, const VectorArray<u16>& operand, FP::FPCR fpcr, FP::FPSR& fpsr) {
+        for (size_t i = 0; i < result.size(); ++i) {
+            result[i] = FP::FPSqrt16(operand[i], fpcr, fpsr);
+        }
+    });
+}
+
 void EmitX64::EmitFPVectorSqrt32(EmitContext& ctx, IR::Inst* inst) {
     EmitTwoOpVectorOperation<32, DefaultIndexer>(code, ctx, inst, [this](const Xbyak::Xmm& result, const Xbyak::Xmm& operand) {
         code.sqrtps(result, operand);

@@ -14,4 +14,5 @@
 #include "dynarmic/common/fp/op/FPRecipExponent.h"
 #include "dynarmic/common/fp/op/FPRecipStepFused.h"
 #include "dynarmic/common/fp/op/FPRoundInt.h"
+#include "dynarmic/common/fp/op/FPSqrt.h"
 #include "dynarmic/common/fp/op/FPToFixed.h"

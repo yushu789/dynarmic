@@ -2834,6 +2834,8 @@ U128 IREmitter::FPVectorRSqrtStepFused(size_t esize, const U128& a, const U128& 
 
 U128 IREmitter::FPVectorSqrt(size_t esize, const U128& a, bool fpcr_controlled) {
     switch (esize) {
+    case 16:
+        return Inst<U128>(Opcode::FPVectorSqrt16, a, Imm1(fpcr_controlled));
     case 32:
         return Inst<U128>(Opcode::FPVectorSqrt32, a, Imm1(fpcr_controlled));
     case 64:

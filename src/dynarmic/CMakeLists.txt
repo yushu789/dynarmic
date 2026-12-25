@@ -34,6 +34,8 @@ add_library(dynarmic
     common/fp/op/FPRecipStepFused.h
     common/fp/op/FPRoundInt.cpp
     common/fp/op/FPRoundInt.h
+    common/fp/op/FPSqrt.cpp
+    common/fp/op/FPSqrt.h
     common/fp/op/FPRSqrtEstimate.cpp
     common/fp/op/FPRSqrtEstimate.h
     common/fp/op/FPRSqrtStepFused.cpp

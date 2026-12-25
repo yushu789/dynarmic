@@ -406,6 +406,7 @@ bool Inst::ReadsFromAndWritesToFPSRCumulativeExceptionBits() const {
     case Opcode::FPVectorRSqrtStepFused16:
     case Opcode::FPVectorRSqrtStepFused32:
     case Opcode::FPVectorRSqrtStepFused64:
+    case Opcode::FPVectorSqrt16:
     case Opcode::FPVectorSqrt32:
     case Opcode::FPVectorSqrt64:
     case Opcode::FPVectorSub32:
