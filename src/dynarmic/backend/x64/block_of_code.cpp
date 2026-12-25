@@ -529,7 +529,7 @@ void BlockOfCode::GenRunCode(std::function<void(BlockOfCode&)> rcp) {
         cmp(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], 0);
         jng(return_to_caller);
     }
-    cb.LookupBlock->EmitCall(*this);
+    LookupBlock();
     jmp(ABI_RETURN);
 
     align();
@@ -541,8 +541,8 @@ void BlockOfCode::GenRunCode(std::function<void(BlockOfCode&)> rcp) {
         cmp(qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, cycles_remaining)], 0);
         jng(return_to_caller_mxcsr_already_exited);
     }
-    SwitchMxcsrOnEntry();
     cb.LookupBlock->EmitCall(*this);
+    SwitchMxcsrOnEntry();
     jmp(ABI_RETURN);
 
     align();
@@ -611,7 +611,11 @@ void BlockOfCode::UpdateTicks() {
 }
 
 void BlockOfCode::LookupBlock() {
+    // A lookup may compile a block using host floating-point instructions.
+    // Keep their flags separate from the guest's cumulative FPSR flags.
+    SwitchMxcsrOnExit();
     cb.LookupBlock->EmitCall(*this);
+    ldmxcsr(dword[r15 + jsi.offsetof_guest_MXCSR]);
 }
 
 void BlockOfCode::LoadRequiredFlagsForCondFromRax(IR::Cond cond) {

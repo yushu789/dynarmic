@@ -93,7 +93,8 @@ public:
     /// Code emitter: Updates cycles remaining my calling cb.AddTicks and cb.GetTicksRemaining
     /// @note this clobbers ABI caller-save registers
     void UpdateTicks();
-    /// Code emitter: Performs a block lookup based on current state
+    /// Code emitter: Looks up a block from guest mode, preserving guest MXCSR.
+    /// Requires RSP to point to the run-code frame.
     /// @note this clobbers ABI caller-save registers
     void LookupBlock();
 

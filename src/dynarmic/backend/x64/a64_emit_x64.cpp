@@ -2348,6 +2348,9 @@ void A64EmitX64::GenTerminalHandlers() {
         }
         code.and_(edx, fast_dispatch_table_mask);
         code.lea(rdx, ptr[rsi + rdx]);
+        // No guest values are live in the spill area between blocks. Keep RSP
+        // at the run-code frame so LookupBlock can access the saved host MXCSR.
+        const auto dispatch_slot_spill = qword[rsp + ABI_SHADOW_SPACE + offsetof(StackLayout, spill)];
         if (conf.shared_translations) {
             // Entries are read and written as one aligned 16-byte access (atomic on AVX-capable x86): another
             // thread may be replacing the entry. xmm0/xmm1 are dead between blocks.
@@ -2361,17 +2364,13 @@ void A64EmitX64::GenTerminalHandlers() {
             code.jmp(rax);
             code.L(shared_miss);
             if (!GetBlockFillsFastDispatch()) {
-                code.push(rdx);  // Perf 14: rdx (the entry) is caller-saved; rbp is a pinned guest register
-                code.sub(rsp, 8);
+                code.mov(dispatch_slot_spill, rdx);
             }
             code.LookupBlock();
-            if (!GetBlockFillsFastDispatch()) {
-                code.add(rsp, 8);
-                code.pop(rdx);
-            }
             // Speed 8: GetBlock fills the entry, with the shared mutex held; a store here after LookupBlock could put
             // back a block that another thread invalidated meanwhile.
             if (!GetBlockFillsFastDispatch()) {
+                code.mov(rdx, dispatch_slot_spill);
                 code.not_(rbx);
                 code.movq(xmm0, rbx);
                 code.not_(rbx);
@@ -2390,11 +2389,9 @@ void A64EmitX64::GenTerminalHandlers() {
         code.not_(rbx);
         code.mov(qword[rdx + offsetof(FastDispatchEntry, location_descriptor)], rbx);
         code.not_(rbx);
-        code.push(rdx);
-        code.sub(rsp, 8);
+        code.mov(dispatch_slot_spill, rdx);
         code.LookupBlock();
-        code.add(rsp, 8);
-        code.pop(rdx);
+        code.mov(rdx, dispatch_slot_spill);
         code.mov(ptr[rdx + offsetof(FastDispatchEntry, code_ptr)], rax);
         code.jmp(rax);
         PerfMapRegister(terminal_handler_fast_dispatch_hint, code.getCurr(), "a64_terminal_handler_fast_dispatch_hint");
