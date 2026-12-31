@@ -1124,6 +1124,34 @@ TEST_CASE("A64: FNEG failed to zero upper", "[a64]") {
     REQUIRE(FP::FPSR{jit.GetFpsr()}.QC() == false);
 }
 
+TEST_CASE("A64: FRINTTS checks the signed range after rounding", "[a64]") {
+    A64TestEnv env;
+    A64::Jit jit{A64::UserConfig{&env}};
+
+    env.code_mem = {
+        0x6e61e801,  // FRINT32X V1.2D, V0.2D
+        0xd53b4423,  // MRS X3, FPSR
+        0x6e61f802,  // FRINT64X V2.2D, V0.2D
+        0x1e68401f,  // FRINT32Z D31, D0
+        0x4e61e800,  // FRINT32Z V0.2D, V0.2D
+        0x14000000,  // B .
+    };
+    jit.SetPC(0);
+    jit.SetFpcr(0);
+    jit.SetFpsr(0);
+    jit.SetVector(0, {0x41dfffffffe00000, 0xc1e0000000000000});  // 2147483647.5, -2147483648
+    jit.SetVector(31, {~u64{0}, ~u64{0}});
+    env.ticks_left = env.code_mem.size();
+    jit.Run();
+
+    CHECK(jit.GetVector(1) == Vector{0xc1e0000000000000, 0xc1e0000000000000});
+    CHECK(jit.GetRegister(3) == 0x01);  // IOC only, no IXC from an invalid lane
+    CHECK(jit.GetVector(2) == Vector{0x41e0000000000000, 0xc1e0000000000000});
+    CHECK(jit.GetVector(31) == Vector{0x41dfffffffc00000, 0});
+    CHECK(jit.GetVector(0) == Vector{0x41dfffffffc00000, 0xc1e0000000000000});
+    CHECK(jit.GetFpsr() == 0x11);
+}
+
 TEST_CASE("A64: FRSQRTS", "[a64]") {
     A64TestEnv env;
     A64::Jit jit{A64::UserConfig{&env}};

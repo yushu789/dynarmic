@@ -185,6 +185,16 @@ bool FloatRoundToIntegral(TranslatorVisitor& v, bool Q, bool sz, Vec Vn, Vec Vd,
     return true;
 }
 
+bool FloatRoundToIntegralN(TranslatorVisitor& v, bool Q, bool sz, Vec Vn, Vec Vd, size_t intsize, FP::RoundingMode rounding) {
+    if (sz && !Q) {
+        return v.ReservedValue();
+    }
+    const size_t datasize = Q ? 128 : 64;
+    const size_t esize = sz ? 64 : 32;
+    v.V(datasize, Vd, v.ir.FPRoundIntN(esize, v.V(datasize, Vn), intsize, rounding));
+    return true;
+}
+
 bool FloatRoundToIntegralHalfPrecision(TranslatorVisitor& v, bool Q, Vec Vn, Vec Vd, FP::RoundingMode rounding_mode, bool exact) {
     const size_t datasize = Q ? 128 : 64;
     const size_t esize = 16;
@@ -694,6 +704,22 @@ bool TranslatorVisitor::FRINTI_1(bool Q, Vec Vn, Vec Vd) {
 
 bool TranslatorVisitor::FRINTI_2(bool Q, bool sz, Vec Vn, Vec Vd) {
     return FloatRoundToIntegral(*this, Q, sz, Vn, Vd, ir.current_location->FPCR().RMode(), false);
+}
+
+bool TranslatorVisitor::FRINT32X_1(bool Q, bool sz, Vec Vn, Vec Vd) {
+    return FloatRoundToIntegralN(*this, Q, sz, Vn, Vd, 32, ir.current_location->FPCR().RMode());
+}
+
+bool TranslatorVisitor::FRINT64X_1(bool Q, bool sz, Vec Vn, Vec Vd) {
+    return FloatRoundToIntegralN(*this, Q, sz, Vn, Vd, 64, ir.current_location->FPCR().RMode());
+}
+
+bool TranslatorVisitor::FRINT32Z_1(bool Q, bool sz, Vec Vn, Vec Vd) {
+    return FloatRoundToIntegralN(*this, Q, sz, Vn, Vd, 32, FP::RoundingMode::TowardsZero);
+}
+
+bool TranslatorVisitor::FRINT64Z_1(bool Q, bool sz, Vec Vn, Vec Vd) {
+    return FloatRoundToIntegralN(*this, Q, sz, Vn, Vd, 64, FP::RoundingMode::TowardsZero);
 }
 
 bool TranslatorVisitor::FRECPE_3(bool Q, Vec Vn, Vec Vd) {

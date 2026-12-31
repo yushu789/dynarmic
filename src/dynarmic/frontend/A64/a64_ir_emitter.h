@@ -101,6 +101,7 @@ public:
     void SetSP(const IR::U64& value);
     void SetFPCR(const IR::U32& value);
     void SetFPSR(const IR::U32& value);
+    IR::U128 FPRoundIntN(size_t esize, const IR::U128& operand, size_t intsize, FP::RoundingMode rounding);
     void SetPC(const IR::U64& value);
 
 private:

@@ -7,6 +7,7 @@
 
 #include <mcl/assert.hpp>
 
+#include "dynarmic/common/fp/info.h"
 #include "dynarmic/ir/opcodes.h"
 
 namespace Dynarmic::A64 {
@@ -276,6 +277,44 @@ void IREmitter::SetFPCR(const IR::U32& value) {
 
 void IREmitter::SetFPSR(const IR::U32& value) {
     Inst(Opcode::A64SetFPSR, value);
+}
+
+IR::U128 IREmitter::FPRoundIntN(size_t esize, const IR::U128& operand, size_t intsize, FP::RoundingMode rounding) {
+    ASSERT(esize == 32 || esize == 64);
+    ASSERT(intsize == 32 || intsize == 64);
+    constexpr u8 IOC = 1 << 0, IXC = 1 << 4, IDC = 1 << 7;
+    const auto power_of_two = [&](int exponent) {
+        using S = FP::FPInfo<u32>;
+        using D = FP::FPInfo<u64>;
+        if (esize == 32) {
+            return VectorBroadcast(32, Imm32(static_cast<u32>(exponent + S::exponent_bias) << S::explicit_mantissa_width));
+        }
+        return VectorBroadcast(64, Imm64(static_cast<u64>(exponent + D::exponent_bias) << D::explicit_mantissa_width));
+    };
+
+    IR::U128 input = operand;
+    if (current_location->FPCR().FZ()) {
+        // Flush before testing for inexactness, preserving the sign of zero.
+        const auto magnitude = FPVectorAbs(esize, input);
+        const auto min_normal = power_of_two(esize == 32 ? FP::FPInfo<u32>::exponent_min : FP::FPInfo<u64>::exponent_min);
+        const auto tiny = VectorLessSigned(esize, magnitude, min_normal);
+        const auto denorm = VectorAndNot(tiny, VectorEqual(esize, magnitude, ZeroVector()));
+        Inst(Opcode::A64OrFPSRIfAny, denorm, Imm8(IDC));
+        input = VectorAndNot(input, VectorAnd(tiny, magnitude));
+    }
+
+    // Check the rounded result in [-2^(N-1), 2^(N-1)). Comparing magnitude
+    // bits also excludes infinities and both kinds of NaN. Only valid lanes
+    // may contribute IXC, even when rounding alone would have raised it.
+    const auto rounded = FPVectorRoundInt(esize, input, rounding, false);
+    const auto bound = power_of_two(static_cast<int>(intsize) - 1);
+    const auto minimum = FPVectorNeg(esize, bound);
+    const auto below_bound = VectorLessSigned(esize, FPVectorAbs(esize, rounded), bound);
+    const auto valid = VectorOr(below_bound, VectorEqual(esize, rounded, minimum));
+    const auto inexact = VectorAndNot(valid, VectorEqual(esize, input, rounded));
+    Inst(Opcode::A64OrFPSRIfAny, VectorNot(valid), Imm8(IOC));
+    Inst(Opcode::A64OrFPSRIfAny, inexact, Imm8(IXC));
+    return VectorOr(VectorAnd(rounded, valid), VectorAndNot(minimum, valid));
 }
 
 void IREmitter::SetPC(const IR::U64& value) {

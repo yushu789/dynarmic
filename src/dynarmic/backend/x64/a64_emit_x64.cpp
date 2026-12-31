@@ -2799,6 +2799,24 @@ void A64EmitX64::EmitA64SetFPSR(A64EmitContext& ctx, IR::Inst* inst) {
     code.ldmxcsr(code.dword[code.r15 + JSO(guest_MXCSR)]);
 }
 
+void A64EmitX64::EmitA64OrFPSRIfAny(A64EmitContext& ctx, IR::Inst* inst) {
+    auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    const Xbyak::Xmm mask = ctx.reg_alloc.UseXmm(args[0]);
+    // Each comparison lane is all ones or all zeros. Accumulate directly
+    // without spilling the guest MXCSR or calling the host FPSR accessors.
+    if (code.HasHostFeature(HostFeature::SSE41)) {
+        code.ptest(mask, mask);
+    } else {
+        const Xbyak::Reg32 bits = ctx.reg_alloc.ScratchGpr().cvt32();
+        code.pmovmskb(bits, mask);
+        code.test(bits, bits);
+    }
+    Xbyak::Label done;
+    code.jz(done);
+    code.or_(code.dword[r15 + JSO(fpsr_exc)], inst->GetArg(1).GetU8());
+    code.L(done);
+}
+
 void A64EmitX64::EmitA64SetPC(A64EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
     const auto addr = qword[r15 + JSO(pc)];

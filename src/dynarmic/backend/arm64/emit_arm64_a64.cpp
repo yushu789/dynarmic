@@ -371,6 +371,20 @@ void EmitIR<IR::Opcode::A64SetFPSR>(oaknut::CodeGenerator& code, EmitContext& ct
 }
 
 template<>
+void EmitIR<IR::Opcode::A64OrFPSRIfAny>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
+    auto args = ctx.reg_alloc.GetArgumentInfo(inst);
+    auto Qmask = ctx.reg_alloc.ReadQ(args[0]);
+    RegAlloc::Realize(Qmask);
+
+    code.UMAXV(B0, Qmask->B16());
+    code.UMOV(Wscratch0, V0.B()[0]);
+    code.AND(Wscratch0, Wscratch0, inst->GetArg(1).GetU8());
+    code.LDR(Wscratch1, Xstate, offsetof(A64JitState, fpsr));
+    code.ORR(Wscratch1, Wscratch1, Wscratch0);
+    code.STR(Wscratch1, Xstate, offsetof(A64JitState, fpsr));
+}
+
+template<>
 void EmitIR<IR::Opcode::A64SetPC>(oaknut::CodeGenerator& code, EmitContext& ctx, IR::Inst* inst) {
     auto args = ctx.reg_alloc.GetArgumentInfo(inst);
     auto Xvalue = ctx.reg_alloc.ReadX(args[0]);

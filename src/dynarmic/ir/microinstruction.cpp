@@ -296,6 +296,7 @@ bool Inst::WritesToFPSRCumulativeExceptionBits() const {
 
 bool Inst::ReadsFromAndWritesToFPSRCumulativeExceptionBits() const {
     switch (op) {
+    case Opcode::A64OrFPSRIfAny:
     case Opcode::FPAdd16:
     case Opcode::FPAdd32:
     case Opcode::FPAdd64:

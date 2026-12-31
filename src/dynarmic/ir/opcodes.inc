@@ -65,6 +65,7 @@ A64OPC(SetQ,                                                Void,           A64V
 A64OPC(SetSP,                                               Void,           U64                                                             )
 A64OPC(SetFPCR,                                             Void,           U32                                                             )
 A64OPC(SetFPSR,                                             Void,           U32                                                             )
+A64OPC(OrFPSRIfAny,                                         Void,           U128,           U8                                              )
 A64OPC(SetPC,                                               Void,           U64                                                             )
 A64OPC(CallSupervisor,                                      Void,           U32                                                             )
 A64OPC(PointerAuth,                                         U64,            U64,            U64,            U32,            U64             )
